@@ -150,6 +150,7 @@ import com.github.panpf.sketch.AsyncImage
 import com.github.panpf.sketch.PainterState
 import com.github.panpf.sketch.rememberAsyncImagePainter
 import com.github.panpf.sketch.rememberAsyncImageState
+import com.github.panpf.sketch.request.LoadState
 import com.github.panpf.sketch.request.ComposableImageRequest
 import com.github.panpf.sketch.resize.Precision
 import com.github.panpf.zoomimage.ZoomImage
@@ -657,12 +658,13 @@ fun <T : Media> ZoomablePagerImage(
     LaunchedEffect(isFullImageLoaded) {
         if (isFullImageLoaded) currentOnFullImageLoaded()
     }
+    // Sketch leaves painterState unset on errors without an error image, so failures are read from loadState.
     val imageLoadFailed by rememberedDerivedState(
-        previewImageState.painterState,
-        fullImageState.painterState,
+        previewImageState.loadState,
+        fullImageState.loadState,
     ) {
-        previewImageState.painterState is PainterState.Error &&
-            fullImageState.painterState is PainterState.Error
+        previewImageState.loadState is LoadState.Error &&
+            fullImageState.loadState is LoadState.Error
     }
     LaunchedEffect(imageLoadFailed, imageRequestAttempt) {
         if (imageLoadFailed) onLoadFailed()
@@ -840,6 +842,7 @@ fun <T : Media> ZoomablePagerImage(
     var swipeOffsetY by remember { mutableIntStateOf(0) }
     val imageModifier = Modifier
         .fillMaxSize()
+        .requestSizeFrom(fullImageState)
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(
