@@ -167,4 +167,15 @@
         <item quantity="one">%2$s、%3$s 和 %1$d 更多</item>
         <item quantity="other">%2$s、%3$s 和 %1$d 更多</item>
     </plurals>
+    <string name="github_url">https://github.com/IacobIonut01/Gallery</string>
+    <string name="cast">投屏</string>
+    <string name="action_desc_cast_item">在附近的屏幕上显示当前项目</string>
+    <string name="action_desc_rotate_item">将当前项目顺时针旋转 90°</string>
+    <string name="sort_custom">自定义</string>
+    <string name="sort_clears_custom_order">清除自定义排序</string>
+    <string name="home_shortcut_favorites">收藏</string>
+    <string name="home_shortcut_trash">回收站</string>
+    <string name="home_shortcut_vault">保险箱</string>
+    <string name="home_shortcut_camera">相机</string>
+    <string name="home_shortcut_none">无</string>
 </resources>

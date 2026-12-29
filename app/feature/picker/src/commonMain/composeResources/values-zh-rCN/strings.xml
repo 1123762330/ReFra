@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photos">照片</string>
+    <string name="albums">相册</string>
+    <string name="favorites">收藏</string>
+    <string name="preview">预览</string>
+    <string name="close">关闭</string>
+    <string name="security_private_folder">私人文件夹</string>
+    <string name="cloud">云端</string>
+    <string name="vault">保险箱</string>
+    <string name="action_add">添加</string>
+    <string name="action_add_count">添加 (%1$d)</string>
+    <string name="action_ok">确定</string>
+    <string name="add_media">添加媒体</string>
+    <string name="picker_selected_count">已选 %1$d 项</string>
+    <string name="picker_preparing_title">正在准备项目</string>
+    <string name="picker_preparing">正在准备第 %1$d / %2$d 项…</string>
+    <string name="picker_preparing_generic">正在准备…</string>
+    <string name="picker_prepare_failed">部分项目准备失败</string>
+    <string name="picker_locked_title">设置屏幕锁定</string>
+    <string name="locked">已锁定</string>
+    <string name="locked_album_security_error">锁定或解锁相册前，请先设置手机安全保护措施（PIN 码、图案、密码或生物识别）。</string>
+    <plurals name="picker_album_items">
+        <item quantity="other">%1$d 项</item>
+    </plurals>
+    <string name="picker_vault_intro_title">选择保险箱</string>
+    <string name="picker_vault_intro">解锁保险箱以从中挑选项目。仅会解密您添加的项目。</string>
+    <string name="picker_vault_notice">点击“添加”后，仅会解密您所添加的项目。</string>
+    <string name="picker_cloud_notice">添加的云端项目会先下载到本地，较大视频可能需要等待片刻。</string>
+    <string name="picker_empty_title">暂无可选内容</string>
+    <string name="picker_empty_summary">照片和视频将显示在此处。可前往“相册”查看您的私人文件夹、保险箱和云端内容。</string>
+    <string name="picker_empty_source">这里还没有任何内容。</string>
+    <string name="header_today">今天</string>
+    <string name="header_yesterday">昨天</string>
+</resources>
