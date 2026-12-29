@@ -297,8 +297,8 @@ android {
         create("staging") {
             initWith(getByName("release"))
             matchingFallbacks += "release"
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             applicationIdSuffix = ".staging"
             versionNameSuffix = "-staging"
             manifestPlaceholders["appProvider"] = "com.dot.staging.debug.media_provider"
