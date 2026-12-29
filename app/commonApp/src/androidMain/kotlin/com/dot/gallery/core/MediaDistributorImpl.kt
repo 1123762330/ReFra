@@ -936,6 +936,14 @@ class MediaDistributorImpl @Inject constructor(
         repository.getSetting(Settings.Album.ALBUM_SECTIONS_ENABLED, false)
             .stateIn(appScope, sharingMethod, false)
 
+    private val groupByDirectoryEnabled: StateFlow<Boolean> =
+        repository.getSetting(Settings.Album.GROUP_ALBUMS_BY_DIRECTORY, true)
+            .stateIn(appScope, sharingMethod, true)
+
+    private val customGroupPathsFlow: StateFlow<Set<String>> =
+        repository.getSetting(Settings.Album.CUSTOM_GROUP_PATHS, emptySet())
+            .stateIn(appScope, sharingMethod, emptySet())
+
     override val albumsFlow: StateFlow<AlbumState> = combine(
             _rawAlbumsFlow
                 .onEach { StartupTracer.begin("albums.dep.getAlbums(${it?.data?.size ?: 0})").also { s -> StartupTracer.end(s) } },
@@ -971,6 +979,10 @@ class MediaDistributorImpl @Inject constructor(
                 .onEach { StartupTracer.begin("albums.dep.sectionMembers(${it.size})").also { s -> StartupTracer.end(s) } },
             sectionsEnabled
                 .onEach { StartupTracer.begin("albums.dep.sectionsEnabled=$it").also { s -> StartupTracer.end(s) } },
+            groupByDirectoryEnabled
+                .onEach { StartupTracer.begin("albums.dep.groupByDir=$it").also { s -> StartupTracer.end(s) } },
+            customGroupPathsFlow
+                .onEach { StartupTracer.begin("albums.dep.customGroupPaths(${it.size})").also { s -> StartupTracer.end(s) } },
         ) { values ->
             @Suppress("UNCHECKED_CAST")
             val result = values[0] as Resource<List<Album>>?
@@ -1008,6 +1020,9 @@ class MediaDistributorImpl @Inject constructor(
             @Suppress("UNCHECKED_CAST")
             val sectionMembers = values[15] as List<AlbumSectionMember>
             val areSectionsEnabled = values[16] as Boolean
+            val isGroupByDirectoryEnabled = values[17] as Boolean
+            @Suppress("UNCHECKED_CAST")
+            val customGroupPaths = values[18] as Set<String>
             val newOrder = settings.albumMediaOrder
             val thumbnailMap = thumbnails.associateBy { it.albumId }
             val localAlbums = newOrder.sortAlbums(result.data ?: emptyList()).map { album ->
@@ -1033,7 +1048,7 @@ class MediaDistributorImpl @Inject constructor(
 
             val groupMemberAlbumIds = groupMembers.mapTo(HashSet(groupMembers.size)) { it.albumId }
             val membersByGroupId = groupMembers.groupBy { it.groupId }
-            val albumGroups = groups.map { group ->
+            val manualAlbumGroups = groups.map { group ->
                 val memberAlbumIds = membersByGroupId[group.id]
                     ?.mapTo(HashSet()) { it.albumId }
                     ?: emptySet()
@@ -1044,16 +1059,32 @@ class MediaDistributorImpl @Inject constructor(
                     }
                 )
             }
-            val groupedMergedIds = mergedData
+            val manualGroupedIds = mergedData
                 .filter { album ->
                     album.id in groupMemberAlbumIds || album.sourceAlbumIds.any { it in groupMemberAlbumIds }
                 }
                 .mapTo(HashSet()) { it.id }
 
-            val unpinnedUngroupedAll = mergedData.filter { album ->
-                !album.isPinned && album.id !in groupedMergedIds &&
+            val unpinnedBeforeAutoDir = mergedData.filter { album ->
+                !album.isPinned && album.id !in manualGroupedIds &&
                     album.id !in collectionAlbumIds &&
                     album.sourceAlbumIds.none { it in collectionAlbumIds }
+            }
+            val localCandidates = unpinnedBeforeAutoDir.filterNot { it.relativePath.startsWith("cloud/") }
+            val (customDirGroups, customDirGroupedIds) = if (customGroupPaths.isNotEmpty()) {
+                AlbumGroup.customDirectoryGroups(localCandidates, customGroupPaths)
+            } else {
+                emptyList<AlbumGroupWithAlbums>() to emptySet()
+            }
+            val (autoDirGroups, autoDirGroupedIds) = if (isGroupByDirectoryEnabled) {
+                AlbumGroup.autoDirectoryGroups(localCandidates.filter { it.id !in customDirGroupedIds })
+            } else {
+                emptyList<AlbumGroupWithAlbums>() to emptySet()
+            }
+            val albumGroups = manualAlbumGroups + customDirGroups + autoDirGroups
+
+            val unpinnedUngroupedAll = unpinnedBeforeAutoDir.filter { album ->
+                album.id !in customDirGroupedIds && album.id !in autoDirGroupedIds
             }
             // Cloud albums live in their own dedicated section — keep them out of the
             // local unpinned list and out of section classification.

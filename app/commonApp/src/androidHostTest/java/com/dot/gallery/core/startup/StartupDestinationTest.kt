@@ -60,19 +60,19 @@ class StartupDestinationTest {
     }
 
     @Test
-    fun `invalid stored route falls back to timeline`() {
+    fun `invalid stored route falls back to library`() {
         val prefs = prefsWithSetupDone(lastScreen to "media_screen")
         assertEquals(
-            Screen.TimelineScreen(),
+            Screen.LibraryScreen(),
             Settings.Misc.startupDestination(prefs, permissionGranted = true)
         )
     }
 
     @Test
-    fun `missing stored route falls back to timeline`() {
+    fun `missing stored route falls back to library`() {
         val prefs = prefsWithSetupDone()
         assertEquals(
-            Screen.TimelineScreen(),
+            Screen.LibraryScreen(),
             Settings.Misc.startupDestination(prefs, permissionGranted = true)
         )
     }

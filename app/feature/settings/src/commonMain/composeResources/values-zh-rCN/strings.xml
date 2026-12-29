@@ -649,6 +649,14 @@
     <string name="album_label_show_count">显示项目数量</string>
     <string name="album_label_show_count_summary">在每个相册名称旁显示包含的项目数</string>
     <string name="merge_albums_by_name_summary">同名相册将合并显示为一个，实际文件仍保留在各自文件夹中。</string>
+    <string name="group_albums_by_directory_title">按目录分组</string>
+    <string name="group_albums_by_directory_summary">将同一顶级路径（如 DCIM、Pictures）下的相册合并为一个分组卡片</string>
+    <string name="custom_group_paths_title">自定义父级路径分组</string>
+    <string name="custom_group_paths_summary_empty">选择父级路径，将该路径下的相册汇成一个分组</string>
+    <string name="custom_group_paths_selected_count">已选择 %1$d 个路径</string>
+    <string name="custom_group_paths_description">勾选任意父级目录，该目录下的所有相册会自动汇成一个分组卡片（同时勾选父子路径时，优先归入更具体的子路径分组）。</string>
+    <string name="custom_group_paths_empty">当前设备未检测到可选择的多级父目录。</string>
+    <string name="custom_group_paths_album_count">包含 %1$d 个相册</string>
     <string name="update_modified_date_title">更新修改日期</string>
     <string name="update_modified_date_summary">按修改日期排序时，将复制、重命名、编辑和旋转后的媒体移至顶部</string>
     <string name="album_sections_title">按分区整理相册</string>

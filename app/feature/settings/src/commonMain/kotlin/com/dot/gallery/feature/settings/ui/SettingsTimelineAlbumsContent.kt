@@ -218,6 +218,14 @@ import com.dot.gallery.feature.settings.generated.resources.album_label_show_cou
 import com.dot.gallery.feature.settings.generated.resources.album_label_show_count_summary
 import com.dot.gallery.feature.settings.generated.resources.album_labels_on_cover
 import com.dot.gallery.feature.settings.generated.resources.album_labels_on_cover_summary
+import com.dot.gallery.feature.settings.generated.resources.custom_group_paths_album_count
+import com.dot.gallery.feature.settings.generated.resources.custom_group_paths_description
+import com.dot.gallery.feature.settings.generated.resources.custom_group_paths_empty
+import com.dot.gallery.feature.settings.generated.resources.custom_group_paths_selected_count
+import com.dot.gallery.feature.settings.generated.resources.custom_group_paths_summary_empty
+import com.dot.gallery.feature.settings.generated.resources.custom_group_paths_title
+import com.dot.gallery.feature.settings.generated.resources.group_albums_by_directory_summary
+import com.dot.gallery.feature.settings.generated.resources.group_albums_by_directory_title
 import com.dot.gallery.feature.settings.generated.resources.merge_albums_by_name
 import com.dot.gallery.feature.settings.generated.resources.merge_albums_by_name_description
 import com.dot.gallery.feature.settings.generated.resources.merge_albums_by_name_summary
@@ -294,6 +302,7 @@ internal fun topBarButtonsSummary(enabled: List<String>, none: String): String =
     enabled.joinToString(", ").ifEmpty { none }
 private const val DETAIL_MERGE_ALBUMS = "merge_albums"
 private const val DETAIL_ALBUM_SECTIONS = "album_sections"
+private const val DETAIL_CUSTOM_GROUP_PATHS = "custom_group_paths"
 private const val DETAIL_THUMBNAIL_BADGES = "thumbnail_badges"
 private const val DETAIL_DATE_HEADERS = "date_headers"
 private const val DETAIL_GROUP_METHOD = "group_method"
@@ -325,6 +334,8 @@ fun SettingsTimelineAlbumsContent(
     val showSelectButton by rememberPreference(SettingsKeys.showHomeSelectButton)
     var dateHeaderAlbums by rememberPreference(SettingsKeys.albumGroupByDate)
     var mergeAlbumsByName by rememberPreference(SettingsKeys.mergeAlbumsByName)
+    var groupAlbumsByDirectory by rememberPreference(SettingsKeys.groupAlbumsByDirectory)
+    var customGroupPaths by rememberPreference(SettingsKeys.customGroupPaths)
     var albumLabelsOnCover by rememberPreference(SettingsKeys.albumLabelsOnCover)
     var albumLabelShowCount by rememberPreference(SettingsKeys.albumLabelShowCount)
     var albumSectionsEnabled by rememberPreference(SettingsKeys.albumSectionsEnabled)
@@ -471,6 +482,21 @@ fun SettingsTimelineAlbumsContent(
                 sections = state.albumSections,
                 albumCountBySection = state.albumCountBySection,
                 actions = actions,
+            )
+        }
+        DETAIL_CUSTOM_GROUP_PATHS -> {
+            BackHandler { detailKey = null }
+            CustomGroupPathsDetailContent(
+                availablePaths = state.availableParentPaths,
+                selectedPaths = customGroupPaths,
+                onTogglePath = { path, enabled ->
+                    val target = path.lowercase()
+                    customGroupPaths = if (enabled) {
+                        customGroupPaths + path
+                    } else {
+                        customGroupPaths.filterNot { it.lowercase() == target }.toSet()
+                    }
+                },
             )
         }
         DETAIL_THUMBNAIL_BADGES -> {
@@ -635,6 +661,9 @@ fun SettingsTimelineAlbumsContent(
                 showSelectButton = showSelectButton,
                 mergeAlbumsByName = mergeAlbumsByName,
                 onMergeAlbumsChange = { mergeAlbumsByName = it },
+                groupAlbumsByDirectory = groupAlbumsByDirectory,
+                onGroupAlbumsByDirectoryChange = { groupAlbumsByDirectory = it },
+                customGroupPathsCount = customGroupPaths.size,
                 albumLabelsOnCover = albumLabelsOnCover,
                 onAlbumLabelsOnCoverChange = { albumLabelsOnCover = it },
                 albumLabelShowCount = albumLabelShowCount,
@@ -677,6 +706,9 @@ private fun TimelineAlbumsListContent(
     showSelectButton: Boolean,
     mergeAlbumsByName: Boolean,
     onMergeAlbumsChange: (Boolean) -> Unit,
+    groupAlbumsByDirectory: Boolean = true,
+    onGroupAlbumsByDirectoryChange: (Boolean) -> Unit = {},
+    customGroupPathsCount: Int = 0,
     albumLabelsOnCover: Boolean = false,
     onAlbumLabelsOnCoverChange: (Boolean) -> Unit = {},
     albumLabelShowCount: Boolean = true,
@@ -846,6 +878,30 @@ private fun TimelineAlbumsListContent(
             screenPosition = Position.Top
         )
 
+        val groupAlbumsByDirectoryPref = rememberSwitchPreference(
+            groupAlbumsByDirectory,
+            title = stringResource(Res.string.group_albums_by_directory_title),
+            icon = Icons.Outlined.Folder,
+            summary = stringResource(Res.string.group_albums_by_directory_summary),
+            isChecked = groupAlbumsByDirectory,
+            onCheck = onGroupAlbumsByDirectoryChange,
+            screenPosition = Position.Middle
+        )
+
+        val customGroupPathsSummary = if (customGroupPathsCount > 0) {
+            stringResource(Res.string.custom_group_paths_selected_count, customGroupPathsCount)
+        } else {
+            stringResource(Res.string.custom_group_paths_summary_empty)
+        }
+        val customGroupPathsPref = rememberPreference(
+            customGroupPathsCount,
+            title = stringResource(Res.string.custom_group_paths_title),
+            icon = Icons.Outlined.Folder,
+            summary = customGroupPathsSummary,
+            onClick = { onDetailClick(DETAIL_CUSTOM_GROUP_PATHS) },
+            screenPosition = Position.Middle
+        )
+
         val albumLabelsOnCoverPref = rememberSwitchPreference(
             albumLabelsOnCover,
             title = stringResource(Res.string.album_labels_on_cover),
@@ -981,7 +1037,7 @@ private fun TimelineAlbumsListContent(
             timelineHeader, timelineLayoutPref, timelineOrderPref, groupSimilarMediaPref,
             allowGifAnimationPref, monthHighlightsPref, headerPlacesPref,
             dateHeaderPref, recheckCaptureDatesPref, topBarPref, storyCardsPref,
-            albumsHeader, mergeAlbumsByNamePref, albumLabelsOnCoverPref, albumLabelShowCountPref,
+            albumsHeader, mergeAlbumsByNamePref, groupAlbumsByDirectoryPref, customGroupPathsPref, albumLabelsOnCoverPref, albumLabelShowCountPref,
             updateModifiedDatePref, albumSectionsPref,
             displayHeader, thumbnailBadgesPref,
             dateHeadersPref, groupMethodPref,
@@ -1002,6 +1058,8 @@ private fun TimelineAlbumsListContent(
 
                 add(albumsHeader)
                 add(mergeAlbumsByNamePref)
+                add(groupAlbumsByDirectoryPref)
+                add(customGroupPathsPref)
                 add(albumLabelsOnCoverPref)
                 add(albumLabelShowCountPref)
                 add(updateModifiedDatePref)
@@ -1964,6 +2022,80 @@ private fun HeaderPlacesPreview(isChecked: Boolean) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             repeat(4) { PreviewPhoto(it, Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(4.dp))) }
+        }
+    }
+}
+
+@Composable
+private fun CustomGroupPathsDetailContent(
+    availablePaths: List<Pair<String, Int>>,
+    selectedPaths: Set<String>,
+    onTogglePath: (path: String, enabled: Boolean) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val selectedKeys = remember(selectedPaths) { selectedPaths.mapTo(hashSetOf()) { it.lowercase() } }
+    Scaffold(
+        topBar = {
+            GalleryPageTopBar(
+                title = stringResource(Res.string.custom_group_paths_title),
+                hazeState = LocalHazeState.current,
+                scrolled = rememberScrolledUnderTopBar(listState),
+            )
+        }
+    ) { paddingValues ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(LocalHazeState.current),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = paddingValues.calculateTopPadding() + 8.dp,
+                bottom = paddingValues.calculateBottomPadding() + 24.dp,
+            ),
+        ) {
+            item(key = "desc") {
+                Text(
+                    text = stringResource(Res.string.custom_group_paths_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                )
+            }
+            if (availablePaths.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        text = stringResource(Res.string.custom_group_paths_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 24.dp),
+                    )
+                }
+            } else {
+                itemsIndexed(
+                    items = availablePaths,
+                    key = { _, item -> item.first.lowercase() },
+                ) { index, (path, count) ->
+                    val position = when {
+                        availablePaths.size == 1 -> Position.Alone
+                        index == 0 -> Position.Top
+                        index == availablePaths.lastIndex -> Position.Bottom
+                        else -> Position.Middle
+                    }
+                    val isChecked = path.lowercase() in selectedKeys
+                    SettingsItem(
+                        item = SettingsEntity.SwitchPreference(
+                            title = path,
+                            icon = Icons.Outlined.Folder,
+                            summary = stringResource(Res.string.custom_group_paths_album_count, count),
+                            isChecked = isChecked,
+                            onCheck = { enabled -> onTogglePath(path, enabled) },
+                            screenPosition = position,
+                        )
+                    )
+                }
+            }
         }
     }
 }

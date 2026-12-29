@@ -47,6 +47,7 @@ import com.dot.gallery.core.presentation.components.OptionSheet
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.core.util.rememberFeedbackManager
 import com.dot.gallery.domain.model.Album
+import com.dot.gallery.domain.model.AlbumGroup
 import com.dot.gallery.domain.model.AlbumGroupWithAlbums
 import com.dot.gallery.feature.albums.ui.util.formatSize
 import kotlinx.coroutines.launch
@@ -82,9 +83,13 @@ fun AlbumGroupComponent(
     val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
     val onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
 
-    val optionList = remember(onRenameGroup, onDeleteGroup, onEditGroup) {
+    val isAutoDirectoryGroup = AlbumGroup.isAutoDirectoryGroup(groupWithAlbums.group.id)
+    val effectiveRename = onRenameGroup.takeUnless { isAutoDirectoryGroup }
+    val effectiveDelete = onDeleteGroup.takeUnless { isAutoDirectoryGroup }
+    val effectiveEdit = onEditGroup.takeUnless { isAutoDirectoryGroup }
+    val optionList = remember(effectiveRename, effectiveDelete, effectiveEdit) {
         mutableListOf<OptionItem>().apply {
-            if (onEditGroup != null) {
+            if (effectiveEdit != null) {
                 add(
                     OptionItem(
                         icon = Icons.Outlined.Collections,
@@ -94,13 +99,13 @@ fun AlbumGroupComponent(
                         onClick = {
                             scope.launch {
                                 appBottomSheetState.hide()
-                                onEditGroup(groupWithAlbums)
+                                effectiveEdit(groupWithAlbums)
                             }
                         }
                     )
                 )
             }
-            if (onRenameGroup != null) {
+            if (effectiveRename != null) {
                 add(
                     OptionItem(
                         icon = Icons.Outlined.Edit,
@@ -110,13 +115,13 @@ fun AlbumGroupComponent(
                         onClick = {
                             scope.launch {
                                 appBottomSheetState.hide()
-                                onRenameGroup(groupWithAlbums)
+                                effectiveRename(groupWithAlbums)
                             }
                         }
                     )
                 )
             }
-            if (onDeleteGroup != null) {
+            if (effectiveDelete != null) {
                 add(
                     OptionItem(
                         icon = Icons.Outlined.Delete,
@@ -126,7 +131,7 @@ fun AlbumGroupComponent(
                         onClick = {
                             scope.launch {
                                 appBottomSheetState.hide()
-                                onDeleteGroup(groupWithAlbums)
+                                effectiveDelete(groupWithAlbums)
                             }
                         }
                     )
@@ -240,7 +245,7 @@ fun AlbumGroupComponent(
                     indication = LocalIndication.current,
                     onClick = { onGroupClick(groupWithAlbums) },
                     onLongClick = {
-                        if (onRenameGroup != null || onDeleteGroup != null) {
+                        if (!isAutoDirectoryGroup && (effectiveRename != null || effectiveDelete != null)) {
                             feedbackManager.vibrate()
                             scope.launch { appBottomSheetState.show() }
                         }
@@ -371,9 +376,13 @@ fun AlbumGroupRowComponent(
     val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
     val onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
 
-    val optionList = remember(onRenameGroup, onDeleteGroup, onEditGroup) {
+    val isAutoDirectoryGroup = AlbumGroup.isAutoDirectoryGroup(groupWithAlbums.group.id)
+    val effectiveRename = onRenameGroup.takeUnless { isAutoDirectoryGroup }
+    val effectiveDelete = onDeleteGroup.takeUnless { isAutoDirectoryGroup }
+    val effectiveEdit = onEditGroup.takeUnless { isAutoDirectoryGroup }
+    val optionList = remember(effectiveRename, effectiveDelete, effectiveEdit) {
         mutableListOf<OptionItem>().apply {
-            if (onEditGroup != null) {
+            if (effectiveEdit != null) {
                 add(
                     OptionItem(
                         icon = Icons.Outlined.Collections,
@@ -383,13 +392,13 @@ fun AlbumGroupRowComponent(
                         onClick = {
                             scope.launch {
                                 appBottomSheetState.hide()
-                                onEditGroup(groupWithAlbums)
+                                effectiveEdit(groupWithAlbums)
                             }
                         }
                     )
                 )
             }
-            if (onRenameGroup != null) {
+            if (effectiveRename != null) {
                 add(
                     OptionItem(
                         icon = Icons.Outlined.Edit,
@@ -399,13 +408,13 @@ fun AlbumGroupRowComponent(
                         onClick = {
                             scope.launch {
                                 appBottomSheetState.hide()
-                                onRenameGroup(groupWithAlbums)
+                                effectiveRename(groupWithAlbums)
                             }
                         }
                     )
                 )
             }
-            if (onDeleteGroup != null) {
+            if (effectiveDelete != null) {
                 add(
                     OptionItem(
                         icon = Icons.Outlined.Delete,
@@ -415,7 +424,7 @@ fun AlbumGroupRowComponent(
                         onClick = {
                             scope.launch {
                                 appBottomSheetState.hide()
-                                onDeleteGroup(groupWithAlbums)
+                                effectiveDelete(groupWithAlbums)
                             }
                         }
                     )
@@ -452,7 +461,7 @@ fun AlbumGroupRowComponent(
                 indication = LocalIndication.current,
                 onClick = { onGroupClick(groupWithAlbums) },
                 onLongClick = {
-                    if (onRenameGroup != null || onDeleteGroup != null) {
+                    if (!isAutoDirectoryGroup && (effectiveRename != null || effectiveDelete != null)) {
                         feedbackManager.vibrate()
                         scope.launch { appBottomSheetState.show() }
                     }

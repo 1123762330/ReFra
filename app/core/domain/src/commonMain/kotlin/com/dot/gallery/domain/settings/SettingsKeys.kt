@@ -228,6 +228,8 @@ object SettingsKeys {
     val resolutionBadgeMinMp = PrefKey.int("resolution_badge_min_mp", default = 24)
     val albumGroupByDate = PrefKey.bool("album_group_by_date", default = true)
     val mergeAlbumsByName = PrefKey.bool("merge_albums_by_name", default = true)
+    val groupAlbumsByDirectory = PrefKey.bool("group_albums_by_directory", default = true)
+    val customGroupPaths = PrefKey.stringSet("custom_group_paths", default = emptySet())
     val albumSectionsEnabled = PrefKey.bool("album_sections_enabled", default = false)
     val showMediaTypeAlbums = PrefKey.bool("show_media_type_albums", default = true)
     val showPinnedAlbums = PrefKey.bool("show_pinned_albums", default = true)
@@ -291,8 +293,8 @@ object SettingsKeys {
 
     // Navigation
     val lastSeenVersion = PrefKey.string("last_seen_version", default = "")
-    val lastScreen = PrefKey.string("last_screen", default = LAUNCH_ROUTE_TIMELINE)
-    val forcedLastScreen = PrefKey.bool("forced_last_screen", default = false)
+    val lastScreen = PrefKey.string("last_screen", default = LAUNCH_ROUTE_LIBRARY)
+    val forcedLastScreen = PrefKey.bool("forced_last_screen", default = true)
     val oldNavbar = PrefKey.bool("old_navbar", default = false)
     val autoHideSearchBar = PrefKey.bool("auto_hide_searchbar", default = true)
     /** Large windows keep the gallery beside the viewer instead of opening it fullscreen. */

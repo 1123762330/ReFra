@@ -51,6 +51,7 @@ import com.dot.gallery.core.ui.components.SettingsItem
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.domain.date.formatEpochSec
 import com.dot.gallery.domain.model.Album
+import com.dot.gallery.domain.model.AlbumGroup
 import com.dot.gallery.domain.model.AlbumGroupWithAlbums
 import com.dot.gallery.feature.albums.generated.resources.Res
 import com.dot.gallery.feature.albums.generated.resources.detail_album_group
@@ -79,7 +80,7 @@ fun AlbumGroupViewContent(
     onAlbumLongClick: (Album) -> Unit,
     onMoveAlbumToTrash: (Album) -> Unit,
     onIgnoreAlbum: (Album) -> Unit,
-    onRemoveFromGroup: (Album) -> Unit,
+    onRemoveFromGroup: ((Album) -> Unit)?,
     onRenameGroup: (AlbumGroupWithAlbums) -> Unit,
     onAddAlbums: ((groupId: Long) -> Unit)? = null,
     supportsTrash: Boolean = true,
@@ -90,6 +91,7 @@ fun AlbumGroupViewContent(
     val distributor = LocalMediaDistributor.current
     val albumsState by distributor.albumsFlow.collectAsState()
 
+    val isAutoDirectoryGroup = AlbumGroup.isAutoDirectoryGroup(groupId)
     val group = albumsState.albumGroups.find { it.group.id == groupId }
     val groupAlbums = group?.albums ?: emptyList()
     val title = group?.group?.label.orEmpty()
@@ -123,7 +125,7 @@ fun AlbumGroupViewContent(
                             fallbackIcon = Icons.Outlined.PhotoAlbum,
                         )
                     },
-                    actions = if (group != null) {
+                    actions = if (group != null && !isAutoDirectoryGroup) {
                         {
                             GalleryDetailAction(
                                 label = renameLabel,
@@ -162,7 +164,7 @@ fun AlbumGroupViewContent(
                     onTogglePinClick = onAlbumLongClick,
                     onMoveAlbumToTrash = onMoveAlbumToTrash,
                     onIgnoreAlbum = onIgnoreAlbum,
-                    onRemoveFromGroup = onRemoveFromGroup,
+                    onRemoveFromGroup = if (isAutoDirectoryGroup) null else onRemoveFromGroup,
                     supportsTrash = supportsTrash,
                     thumbnailActions = thumbnailActions,
                     modifier = Modifier
@@ -187,7 +189,7 @@ fun AlbumGroupViewContent(
             collapsed = collapsed,
             hazeState = hazeState,
             collapsedActions = buildList {
-                if (group != null) {
+                if (group != null && !isAutoDirectoryGroup) {
                     add {
                         GalleryPageTopBarAction(
                             icon = Icons.Outlined.DriveFileRenameOutline,
@@ -220,7 +222,7 @@ private fun GroupMemberRow(
     onTogglePinClick: (Album) -> Unit,
     onMoveAlbumToTrash: (Album) -> Unit,
     onIgnoreAlbum: (Album) -> Unit,
-    onRemoveFromGroup: (Album) -> Unit,
+    onRemoveFromGroup: ((Album) -> Unit)?,
     supportsTrash: Boolean,
     thumbnailActions: AlbumThumbnailActions?,
     modifier: Modifier = Modifier,

@@ -16,6 +16,9 @@ import kotlinx.coroutines.launch
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaDistributor
 import com.dot.gallery.core.navigate
+import com.dot.gallery.core.ui.settings.rememberPreference
+import com.dot.gallery.domain.model.AlbumGroup
+import com.dot.gallery.domain.settings.SettingsKeys
 import com.dot.gallery.core.presentation.components.HomeShortcutSupport
 import com.dot.gallery.core.util.SdkCompat
 import com.dot.gallery.core.util.hasStillCamera
@@ -47,6 +50,13 @@ fun SettingsTimelineAlbumsScreen() {
     val albumCountBySection = remember(albumState.albumSections) {
         albumState.albumSections.associate { it.section.id to it.albums.size }
     }
+    val customGroupPaths by rememberPreference(SettingsKeys.customGroupPaths)
+    val availableParentPaths = remember(albumState.albums, customGroupPaths) {
+        AlbumGroup.candidateParentPaths(
+            albums = albumState.albums.filterNot { it.relativePath.startsWith("cloud/") },
+            selectedPaths = customGroupPaths,
+        )
+    }
 
     SettingsTimelineAlbumsContent(
         state = SettingsTimelineAlbumsState(
@@ -58,6 +68,7 @@ fun SettingsTimelineAlbumsScreen() {
             ),
             albumSections = sections,
             albumCountBySection = albumCountBySection,
+            availableParentPaths = availableParentPaths,
         ),
         actions = SettingsTimelineAlbumsActions(
             onDateFormatClick = { eventHandler.navigate(Screen.DateFormatScreen()) },

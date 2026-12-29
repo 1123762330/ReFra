@@ -650,6 +650,14 @@
     <string name="album_label_show_count">Show item counts</string>
     <string name="album_label_show_count_summary">Show the number of items next to each album name</string>
     <string name="merge_albums_by_name_summary">Albums with the same name are displayed as one. They still exist in separate folders.</string>
+    <string name="group_albums_by_directory_title">Group albums by directory</string>
+    <string name="group_albums_by_directory_summary">Collapse albums sharing the same top-level folder (e.g. DCIM, Pictures) into one group card</string>
+    <string name="custom_group_paths_title">Custom parent path groups</string>
+    <string name="custom_group_paths_summary_empty">Pick parent folders to group their albums together</string>
+    <string name="custom_group_paths_selected_count">%1$d paths selected</string>
+    <string name="custom_group_paths_description">Choose any parent directory below. All albums under a selected path will automatically be grouped into one card (most specific path wins).</string>
+    <string name="custom_group_paths_empty">No nested parent directories found on this device.</string>
+    <string name="custom_group_paths_album_count">%1$d albums</string>
     <string name="update_modified_date_title">Update modified date</string>
     <string name="update_modified_date_summary">Move copied, renamed, edited and rotated media to the top when sorting by modified date</string>
     <string name="album_sections_title">Organize albums by sections</string>

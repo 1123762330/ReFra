@@ -17,4 +17,6 @@ data class SettingsTimelineAlbumsState(
     val albumSections: List<AlbumSection> = emptyList(),
     /** sectionId -> album count, derived from `LocalMediaDistributor.albumsFlow`. */
     val albumCountBySection: Map<Long, Int> = emptyMap(),
+    /** Distinct candidate parent directory paths and matching album counts for custom grouping. */
+    val availableParentPaths: List<Pair<String, Int>> = emptyList(),
 )

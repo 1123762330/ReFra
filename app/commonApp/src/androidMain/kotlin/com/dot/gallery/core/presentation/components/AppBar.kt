@@ -451,19 +451,15 @@ fun AppBarContainer(
                                     selectedRoute = railRoute,
                                     navigationItems = bottomNavItems,
                                     onClick = { onNavItemClick(navController, it, scrollToTop) },
-                                    onSearchClick = searchActionFor(railRoute) {
-                                        openSearch(navController)
-                                    },
+                                    onSearchClick = null,
                                 )
                             } else {
                                 GalleryNavigationRailContent(
                                     selectedRoute = backStackEntry?.destination?.route,
                                     navigationItems = bottomNavItems,
                                     onClick = { onNavItemClick(navController, it, scrollToTop) },
-                                    // On search itself the circle leaves, growing into the bar.
-                                    onSearchClick = searchActionFor(currentRoute) {
-                                        navController.navigate(Screen.SearchScreen())
-                                    },
+                                    // Search entry removed from home navigation chrome.
+                                    onSearchClick = null,
                                     sharedTransitionScope = this@SharedTransitionLayout
                                         .takeIf { showNavRail },
                                     onBackClick = railBackHost.action.takeIf { !anySelectedRoute },
@@ -484,9 +480,7 @@ fun AppBarContainer(
                                 selectedRoute = barRoute,
                                 navigationItems = bottomNavItems,
                                 onClick = { onNavItemClick(navController, it, scrollToTop) },
-                                onSearchClick = searchActionFor(barRoute) {
-                                    openSearch(navController)
-                                },
+                                onSearchClick = null,
                             )
                         }
                         AnimatedVisibility(
@@ -503,7 +497,7 @@ fun AppBarContainer(
                                 backStackEntry = backStackEntry,
                                 navigationItems = bottomNavItems,
                                 onClick = { onNavItemClick(navController, it, scrollToTop) },
-                                onSearchClick = { navController.navigate(Screen.SearchScreen()) },
+                                onSearchClick = null,
                                 // Only the visible navigation owns the search bounds key.
                                 sharedTransitionScope = this@SharedTransitionLayout
                                     .takeIf { showMaterialNavbar },

@@ -229,6 +229,9 @@ object Settings {
         fun rememberMergeAlbumsByName() =
             rememberPreference(SettingsKeys.mergeAlbumsByName)
 
+        val GROUP_ALBUMS_BY_DIRECTORY = booleanPreferencesKey("group_albums_by_directory")
+        val CUSTOM_GROUP_PATHS = stringSetPreferencesKey("custom_group_paths")
+
         val ALBUM_SECTIONS_ENABLED = booleanPreferencesKey("album_sections_enabled")
 
         @Composable
@@ -1257,7 +1260,7 @@ object Settings {
             } else {
                 preferences[LAST_SCREEN]?.let(::normalizeLaunchRoute).takeIf {
                     it == Routes.TIMELINE || it == Routes.LIBRARY
-                } ?: Routes.TIMELINE
+                } ?: Routes.LIBRARY
             }
 
         fun secureMode(preferences: Preferences): Boolean = preferences[SECURE_MODE] ?: false
