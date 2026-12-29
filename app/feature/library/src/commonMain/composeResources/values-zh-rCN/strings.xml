@@ -59,6 +59,7 @@
     <string name="favorites_info_summary">长按任意照片或视频即可选中，然后点击心形图标将其添加到收藏。此处添加的项目仅为快捷方式，不会从原相册中移除。</string>
     <string name="unknown_location">未知地点</string>
     <string name="duplicates">重复项</string>
+    <string name="similar_photos">相似照片</string>
     <plurals name="library_duplicates_summary">
         <item quantity="one">%1$d 组 · %2$s</item>
         <item quantity="other">%1$d 组 · %2$s</item>

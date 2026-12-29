@@ -26,7 +26,8 @@ enum class LibraryShortcut(val id: String) {
     LOCATIONS("locations"),
     PEOPLE("people"),
     CATEGORIES("categories"),
-    DUPLICATES("duplicates");
+    DUPLICATES("duplicates"),
+    SIMILAR_PHOTOS("similar_photos");
 
     /** Locations, People and Categories, which used to be fixed cards below the shortcuts. */
     val isExplore: Boolean get() = this == LOCATIONS || this == PEOPLE || this == CATEGORIES

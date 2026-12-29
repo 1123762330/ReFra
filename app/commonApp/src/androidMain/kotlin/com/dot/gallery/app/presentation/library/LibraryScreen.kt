@@ -298,5 +298,6 @@ private fun rememberLibraryRoutes(): LibraryRoutes = remember {
         cloudBackup = Screen.CloudBackupDashboardScreen.route,
         cloudAccounts = Screen.CloudAccountsScreen.route,
         duplicates = Screen.DuplicatesScreen.route,
+        similarPhotos = Screen.SimilarPhotosScreen.route,
     )
 }

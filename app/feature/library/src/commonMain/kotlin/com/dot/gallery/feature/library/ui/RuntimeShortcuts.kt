@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FilterNone
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.ImageSearch
 import androidx.compose.material.icons.outlined.Link
@@ -51,6 +52,7 @@ import com.dot.gallery.feature.library.generated.resources.cloud_shared_links
 import com.dot.gallery.feature.library.generated.resources.favorites
 import com.dot.gallery.feature.library.generated.resources.ignored
 import com.dot.gallery.feature.library.generated.resources.security_private_folder
+import com.dot.gallery.feature.library.generated.resources.similar_photos
 import com.dot.gallery.feature.library.generated.resources.trash
 import com.dot.gallery.feature.library.generated.resources.vault
 
@@ -265,6 +267,18 @@ fun rememberLibraryRuntimeShortcuts(
             subtitle = duplicates?.takeIf { it.sets > 0 }?.let {
                 pluralStringResource(Res.plurals.library_duplicates_summary, it.sets, it.sets, it.size)
             },
+        )
+    }
+    if (routes.similarPhotos.isNotEmpty()) {
+        map[LibraryShortcut.SIMILAR_PHOTOS] = RuntimeShortcut(
+            shortcut = LibraryShortcut.SIMILAR_PHOTOS,
+            title = stringResource(Res.string.similar_photos),
+            icon = Icons.Outlined.FilterNone,
+            contentColor = colorScheme.primary,
+            useIndicator = false,
+            indicatorCounter = 0,
+            route = routes.similarPhotos,
+            available = true,
         )
     }
     return map

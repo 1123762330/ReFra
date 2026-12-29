@@ -100,6 +100,7 @@ import com.dot.gallery.app.presentation.help.WhatsNewScreen
 import com.dot.gallery.app.presentation.ignored.IgnoredScreen
 import com.dot.gallery.app.presentation.duplicates.DuplicatesScreen
 import com.dot.gallery.app.presentation.duplicates.DuplicateSettingsScreen
+import com.dot.gallery.app.presentation.duplicates.SimilarPhotosScreen
 import com.dot.gallery.app.presentation.library.LibraryScreen
 import com.dot.gallery.app.presentation.location.LocationTimelineScreen
 import com.dot.gallery.app.presentation.monthhighlights.MonthHighlightsScreen
@@ -1006,6 +1007,10 @@ fun NavigationComp(
 
             composable(route = Screen.DuplicatesScreen()) {
                 DuplicatesScreen()
+            }
+
+            composable(route = Screen.SimilarPhotosScreen()) {
+                SimilarPhotosScreen()
             }
 
             composable(route = Screen.DuplicateSettingsScreen()) {

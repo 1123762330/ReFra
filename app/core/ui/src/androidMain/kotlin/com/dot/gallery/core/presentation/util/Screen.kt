@@ -150,6 +150,7 @@ sealed class Screen(val route: String) {
     data object IgnoredScreen : Screen("ignored_screen")
 
     data object DuplicatesScreen : Screen("duplicates_screen")
+    data object SimilarPhotosScreen : Screen("similar_photos_screen")
 
     data object DuplicateSettingsScreen : Screen("duplicate_settings_screen")
 

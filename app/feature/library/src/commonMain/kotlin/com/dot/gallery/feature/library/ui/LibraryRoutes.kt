@@ -32,4 +32,6 @@ data class LibraryRoutes(
     val cloudAccounts: String,
     /** Exact duplicates; empty where the host has no Duplicates screen, which hides the tile. */
     val duplicates: String = "",
+    /** Perceptually similar photos (pHash + SSIM); empty hides the tile. */
+    val similarPhotos: String = "",
 )
