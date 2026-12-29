@@ -19,6 +19,8 @@ class SettingsSecurityActions(
     val onClearPrivateFolderAndReveal: () -> Unit = {},
     /** Opens the private folder album; null hides the Open button. */
     val onOpenPrivateFolder: (() -> Unit)? = null,
+    /** Opens the external GCM2/SEC2 encrypted files manager. */
+    val onOpenEncryptedFiles: (() -> Unit)? = null,
     /**
      * Scans the folder at the given tree URI for its count and size. Only composed while the
      * private folder page is open, so the SAF walk doesn't run for the rest of Security.

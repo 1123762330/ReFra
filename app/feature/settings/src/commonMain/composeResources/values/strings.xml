@@ -99,6 +99,8 @@
     <string name="security_encryption_database_fallback">Settings are encrypted; database is using plaintext fallback because encrypted storage could not be opened</string>
     <string name="security_private_folder_summary_none">Not configured</string>
     <string name="security_private_folder_summary">%1$s</string>
+    <string name="security_encrypted_files">Encrypted files (.sa / .ssa)</string>
+    <string name="security_encrypted_files_summary">Batch encrypt folders, preview and decrypt files compatible with myFileEncrypt</string>
     <string name="smart_scan_preparing_stage">Preparing this stage…</string>
     <string name="smart_scan_eta_under_minute">Less than a minute remaining</string>
     <string name="smart_scan_eta_minutes">About %1$d min remaining</string>

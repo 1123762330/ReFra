@@ -17,7 +17,6 @@ val DataBackedShortcuts: Set<LibraryShortcut> = setOf(
     LibraryShortcut.CATEGORIES,
     LibraryShortcut.CLOUD_ARCHIVE,
     LibraryShortcut.CLOUD_SHARED_LINKS,
-    LibraryShortcut.CLOUD_BACKUP,
     LibraryShortcut.CLOUD_ACCOUNTS,
 )
 
@@ -34,7 +33,6 @@ fun pendingShortcuts(state: LibraryState, noClassification: Boolean): Set<Librar
             listOf(
                 LibraryShortcut.CLOUD_ARCHIVE,
                 LibraryShortcut.CLOUD_SHARED_LINKS,
-                LibraryShortcut.CLOUD_BACKUP,
                 LibraryShortcut.CLOUD_ACCOUNTS,
             )
         )

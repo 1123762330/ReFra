@@ -196,18 +196,6 @@ fun rememberLibraryRuntimeShortcuts(
             available = true
         ).let { if (sharedLinks) it else it.asLoadingPlaceholder() }
     }
-    if (hasCloud || LibraryShortcut.CLOUD_BACKUP in reserved) {
-        map[LibraryShortcut.CLOUD_BACKUP] = RuntimeShortcut(
-            shortcut = LibraryShortcut.CLOUD_BACKUP,
-            title = stringResource(Res.string.cloud_backup_and_sync),
-            icon = Icons.Outlined.Backup,
-            contentColor = colorScheme.primary,
-            useIndicator = false,
-            indicatorCounter = 0,
-            route = routes.cloudBackup,
-            available = true
-        ).let { if (hasCloud) it else it.asLoadingPlaceholder() }
-    }
     if (hasCloud || LibraryShortcut.CLOUD_ACCOUNTS in reserved) {
         map[LibraryShortcut.CLOUD_ACCOUNTS] = RuntimeShortcut(
             shortcut = LibraryShortcut.CLOUD_ACCOUNTS,

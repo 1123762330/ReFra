@@ -79,6 +79,9 @@ import com.dot.gallery.feature.ignored.generated.resources.ignored_group_timelin
 import com.dot.gallery.feature.ignored.generated.resources.ignored_kind_pattern
 import com.dot.gallery.feature.ignored.generated.resources.ignored_kind_several
 import com.dot.gallery.feature.ignored.generated.resources.ignored_kind_single
+import com.dot.gallery.feature.ignored.generated.resources.ignored_photos_count
+import com.dot.gallery.feature.ignored.generated.resources.ignored_photos_restore_all
+import com.dot.gallery.feature.ignored.generated.resources.ignored_photos_title
 import com.dot.gallery.feature.ignored.generated.resources.ignored_rules_count
 import com.dot.gallery.feature.ignored.generated.resources.ignored_rules_label
 import com.dot.gallery.feature.ignored.generated.resources.ignored_summary_body
@@ -132,6 +135,8 @@ fun IgnoredContent(
     albumsState: State<AlbumState>,
     onAddClick: () -> Unit,
     onAlbumClick: (IgnoredAlbum) -> Unit,
+    ignoredPhotosCount: Int = 0,
+    onRestoreIgnoredPhotos: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -162,7 +167,7 @@ fun IgnoredContent(
     ) { padding ->
         // The page's only haze source, around both branches.
         Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
-            if (rules.isEmpty()) {
+            if (rules.isEmpty() && ignoredPhotosCount == 0) {
                 NoIgnoredAlbums(onAddClick = onAddClick, modifier = Modifier.padding(padding))
             } else {
                 IgnoredRuleList(
@@ -171,6 +176,8 @@ fun IgnoredContent(
                     padding = padding,
                     listState = listState,
                     onRuleClick = onAlbumClick,
+                    ignoredPhotosCount = ignoredPhotosCount,
+                    onRestoreIgnoredPhotos = onRestoreIgnoredPhotos,
                 )
             }
         }
@@ -184,6 +191,8 @@ private fun IgnoredRuleList(
     padding: PaddingValues,
     listState: LazyListState,
     onRuleClick: (IgnoredAlbum) -> Unit,
+    ignoredPhotosCount: Int,
+    onRestoreIgnoredPhotos: () -> Unit,
 ) {
     var filterName by rememberSaveable { mutableStateOf(RuleFilter.ALL.name) }
     val filter = RuleFilter.valueOf(filterName)
@@ -203,7 +212,56 @@ private fun IgnoredRuleList(
         item(key = "summary") {
             IgnoredSummaryCard(rules = rules, modifier = Modifier.contentWidth())
         }
-        item(key = "filters") {
+        if (ignoredPhotosCount > 0) {
+            item(key = "ignored_photos") {
+                Box(modifier = Modifier.contentWidth().padding(top = Spacing.Medium)) {
+                    GroupedRow(
+                        position = Position.Alone,
+                        onClick = onRestoreIgnoredPhotos,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.Medium, vertical = Spacing.Medium),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.Medium),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.VisibilityOff,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(Res.string.ignored_photos_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.ignored_photos_count, ignoredPhotosCount),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = stringResource(Res.string.ignored_photos_restore_all),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (rules.isNotEmpty()) item(key = "filters") {
             Row(
                 modifier = Modifier
                     .contentWidth()
@@ -220,7 +278,7 @@ private fun IgnoredRuleList(
                 }
             }
         }
-        if (visible.isEmpty()) {
+        if (rules.isNotEmpty() && visible.isEmpty()) {
             item(key = "filter_empty") {
                 Text(
                     text = stringResource(Res.string.ignored_filter_empty),

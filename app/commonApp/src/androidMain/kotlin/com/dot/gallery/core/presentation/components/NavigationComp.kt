@@ -156,6 +156,7 @@ import com.dot.gallery.app.presentation.timeline.TimelineScreen
 import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.app.presentation.privatefolder.PrivateFolderScreen
 import com.dot.gallery.app.presentation.privatefolder.PrivateFolderSecuritySetupScreen
+import com.dot.gallery.app.presentation.encrypted.ExternalEncryptScreen
 import com.dot.gallery.app.presentation.vault.VaultScreen
 import com.dot.gallery.feature.vault.utils.rememberBiometricState
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -1042,6 +1043,14 @@ fun NavigationComp(
                     onNone = { navController.navigateUp() },
                     onDeviceSecurity = { navController.navigateUp() },
                     onCustomComplete = { navController.navigateUp() }
+                )
+            }
+
+            composable(
+                route = Screen.EncryptedFilesScreen()
+            ) {
+                ExternalEncryptScreen(
+                    albumsState = albumsState()
                 )
             }
 

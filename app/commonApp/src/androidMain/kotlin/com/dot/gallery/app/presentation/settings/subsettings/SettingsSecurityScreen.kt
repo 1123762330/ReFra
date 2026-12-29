@@ -67,6 +67,7 @@ fun SettingsSecurityScreen() {
                 scope.launch { PrivateFolderManager.clearFolderAndReveal(context) }
             },
             onOpenPrivateFolder = { eventHandler.navigate(Screen.PrivateFolderScreen()) },
+            onOpenEncryptedFiles = { eventHandler.navigate(Screen.EncryptedFilesScreen()) },
             privateFolderStats = { treeUri -> rememberPrivateFolderStats(treeUri) },
         ),
         searchRoute = Screen.SettingsSecurityScreen(),

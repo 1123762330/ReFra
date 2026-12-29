@@ -1163,4 +1163,5 @@
     <string name="duplicates_copy_position">第 %1$d 个副本，共 %2$d 个</string>
     <string name="duplicates_dont_remove">不移除</string>
     <string name="duplicates_keep_this_copy">保留此副本</string>
+    <string name="media_ignored_toast">已忽略，可在「已忽略」页面恢复</string>
 </resources>

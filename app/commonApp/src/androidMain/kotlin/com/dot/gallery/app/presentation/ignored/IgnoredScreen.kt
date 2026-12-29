@@ -10,9 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dot.gallery.core.ui.settings.rememberPreference
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.domain.model.AlbumState
 import com.dot.gallery.domain.model.IgnoredAlbum
+import com.dot.gallery.domain.settings.SettingsKeys
 import com.dot.gallery.feature.ignored.ui.IgnoredContent
 import com.dot.gallery.feature.ignored.ui.IgnoredRuleEdit
 import com.dot.gallery.feature.ignored.ui.IgnoredRuleSheet
@@ -37,11 +39,14 @@ fun IgnoredScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var selectedRule by remember { mutableStateOf<IgnoredAlbum?>(null) }
+    var ignoredMediaIds by rememberPreference(SettingsKeys.ignoredMediaIds)
 
     IgnoredContent(
         state = state,
         albumsState = albumsState,
         snackbarHostState = snackbarHostState,
+        ignoredPhotosCount = ignoredMediaIds.size,
+        onRestoreIgnoredPhotos = { ignoredMediaIds = emptySet() },
         onAddClick = {
             setupVm.startNew()
             scope.launch { setupSheetState.show() }

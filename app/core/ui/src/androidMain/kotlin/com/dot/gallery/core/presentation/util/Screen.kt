@@ -159,6 +159,8 @@ sealed class Screen(val route: String) {
     data object PrivateFolderScreen : Screen("private_folder_screen")
     data object PrivateFolderSecurityScreen : Screen("private_folder_security_screen")
 
+    data object EncryptedFilesScreen : Screen("encrypted_files_screen")
+
     data object LibraryScreen : Screen(Routes.LIBRARY)
 
     data object CategoriesScreen : Screen("categories_screen")

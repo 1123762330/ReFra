@@ -5,12 +5,16 @@
 
 package com.dot.gallery.app.presentation.mediaview.components
 
+import android.content.Intent
 import android.media.MediaScannerConnection
+import android.provider.MediaStore
 import android.widget.Toast
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,9 +44,20 @@ import com.dot.gallery.data.repository.MediaMutationResult
 import com.dot.gallery.feature.vault.privatefolder.PrivateFolderMoveViewModel
 import com.dot.gallery.feature.vault.privatefolder.PrivateFolderViewModel
 import com.dot.gallery.core.ui.util.rememberActivityResult
+import com.dot.gallery.app.presentation.encrypted.EncryptOptionsDialog
 import com.dot.gallery.app.presentation.util.toastError
+import com.dot.gallery.core.crypto.FastFileShredder
+import com.dot.gallery.core.crypto.MyFileEncryptCodec
+import java.io.File
+import com.dot.gallery.app.presentation.vault.rememberVaultSelectorGate
+import com.dot.gallery.core.ui.settings.rememberPreference
+import com.dot.gallery.domain.settings.SettingsKeys
+import com.dot.gallery.feature.vault.VaultViewModel
+import com.dot.gallery.feature.vault.ui.components.AddToVaultSheet
+import com.dot.gallery.feature.vault.ui.components.SelectVaultSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.dot.gallery.domain.uri.path
 import com.dot.gallery.domain.util.isCloud
 import com.dot.gallery.domain.util.isEncrypted
@@ -71,7 +86,10 @@ import com.dot.gallery.generated.resources.download_complete
 import com.dot.gallery.generated.resources.download_failed
 import com.dot.gallery.generated.resources.downloading
 import com.dot.gallery.generated.resources.error_toast
+import com.dot.gallery.generated.resources.media_ignored_toast
 import com.dot.gallery.generated.resources.trash_restore
+import com.dot.gallery.generated.resources.vault_hide_in_progress
+import com.dot.gallery.generated.resources.vault_hide_no_local_items
 
 /**
  * App-side host for the viewer quick-action pill: keeps the legacy call signature and
@@ -132,6 +150,159 @@ fun <T : Media> MediaViewQuickBottomBar(
         )
     )
     val renameErrorToast = toastError()
+    val mediaIgnoredToast = stringResource(Res.string.media_ignored_toast)
+    val hideInProgressText = stringResource(Res.string.vault_hide_in_progress)
+    val noLocalItemsText = stringResource(Res.string.vault_hide_no_local_items)
+    var ignoredMediaIds by rememberPreference(SettingsKeys.ignoredMediaIds)
+    val vaultViewModel = injectViewModel<VaultViewModel> { vaultViewModel }
+    val vaults by vaultViewModel.vaultState.collectAsStateWithLifecycle()
+    var vaultEncryptBehavior by Settings.Vault.rememberVaultEncryptBehavior()
+    val vaultSheetState = rememberAppBottomSheetState()
+    val addToVaultSheetState = rememberAppBottomSheetState()
+    var pendingHideMedia by remember { mutableStateOf<T?>(null) }
+    var pendingEncryptMedia by remember { mutableStateOf<T?>(null) }
+    var hideTargetVault by remember { mutableStateOf<Vault?>(null) }
+    val vaultSelectorGate = rememberVaultSelectorGate()
+    val hideResult = rememberActivityResult(onResultOk = {
+        pendingHideMedia?.let {
+            distributor.markPendingRemoval(setOf(it.id), PendingRemovalScope.NON_TRASH)
+            onTrashConfirmed()
+        }
+        pendingHideMedia = null
+    })
+    if (placement == ViewerActionPlacement.BOTTOM) {
+        LaunchedEffect(vaultViewModel) {
+            vaultViewModel.userMessage.collect { message ->
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+        LaunchedEffect(vaultViewModel) {
+            vaultViewModel.pendingDeletions.collect { leftovers ->
+                if (leftovers.isNotEmpty()) {
+                    if (SdkCompat.supportsMediaStoreRequests) {
+                        val intentSender = MediaStore.createDeleteRequest(
+                            context.contentResolver,
+                            leftovers
+                        ).intentSender
+                        val senderRequest = IntentSenderRequest.Builder(intentSender)
+                            .setFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION, 0)
+                            .build()
+                        hideResult.launch(senderRequest)
+                    } else {
+                        withContext(Dispatchers.IO) {
+                            leftovers.forEach { uri ->
+                                runCatching { context.contentResolver.delete(uri, null, null) }
+                            }
+                        }
+                        pendingHideMedia?.let {
+                            distributor.markPendingRemoval(setOf(it.id), PendingRemovalScope.NON_TRASH)
+                            onTrashConfirmed()
+                        }
+                        pendingHideMedia = null
+                    }
+                }
+            }
+        }
+        SelectVaultSheet(
+            state = vaultSheetState,
+            vaultState = vaults,
+            requireGateAuth = true,
+            resolveGateAction = vaultSelectorGate.resolveGateAction,
+            verifyGateSecret = vaultSelectorGate.verifyGateSecret,
+            deviceAuth = vaultSelectorGate.deviceAuth,
+            onVaultSelected = { targetVault ->
+                val media = pendingHideMedia ?: return@SelectVaultSheet
+                val urisToHide = if (!media.isCloud && !media.isEncrypted) listOf(media.getUri()) else emptyList()
+                if (urisToHide.isEmpty()) {
+                    Toast.makeText(context, noLocalItemsText, Toast.LENGTH_SHORT).show()
+                    pendingHideMedia = null
+                    return@SelectVaultSheet
+                }
+                scope.launch {
+                    when (vaultEncryptBehavior) {
+                        Settings.Vault.ENCRYPT_DELETE -> {
+                            Toast.makeText(context, hideInProgressText, Toast.LENGTH_SHORT).show()
+                            vaultViewModel.encryptAndRequestDeletion(targetVault, urisToHide)
+                        }
+                        Settings.Vault.ENCRYPT_KEEP -> {
+                            Toast.makeText(context, hideInProgressText, Toast.LENGTH_SHORT).show()
+                            vaultViewModel.addMediaKeepOriginals(targetVault, urisToHide)
+                            pendingHideMedia = null
+                        }
+                        else -> {
+                            hideTargetVault = targetVault
+                            addToVaultSheetState.show()
+                        }
+                    }
+                }
+            }
+        )
+        AddToVaultSheet(
+            state = addToVaultSheetState,
+            onEncryptAndDelete = {
+                val vault = hideTargetVault ?: return@AddToVaultSheet
+                val media = pendingHideMedia ?: return@AddToVaultSheet
+                Toast.makeText(context, hideInProgressText, Toast.LENGTH_SHORT).show()
+                scope.launch {
+                    vaultViewModel.encryptAndRequestDeletion(vault, listOf(media.getUri()))
+                }
+            },
+            onEncryptAndKeep = {
+                val vault = hideTargetVault ?: return@AddToVaultSheet
+                val media = pendingHideMedia ?: return@AddToVaultSheet
+                Toast.makeText(context, hideInProgressText, Toast.LENGTH_SHORT).show()
+                scope.launch {
+                    vaultViewModel.addMediaKeepOriginals(vault, listOf(media.getUri()))
+                    pendingHideMedia = null
+                }
+            },
+            onBehaviorChanged = { vaultEncryptBehavior = it }
+        )
+        pendingEncryptMedia?.let { media ->
+            EncryptOptionsDialog(
+                title = "加密文件（.sa / .ssa）",
+                targetDescription = "将加密 ${media.label} 至同目录 encrypted/ 文件夹（与 myFileEncrypt 互通）",
+                onDismiss = { pendingEncryptMedia = null },
+                onConfirm = { options ->
+                    pendingEncryptMedia = null
+                    scope.launch {
+                        val src = File(media.path)
+                        if (!src.exists() || !src.isFile) {
+                            Toast.makeText(context, "无法访问原文件：${media.path}", Toast.LENGTH_LONG).show()
+                            return@launch
+                        }
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val outFile = MyFileEncryptCodec.encryptFileToSubfolder(
+                                    source = src,
+                                    password = options.password.toCharArray(),
+                                    secretLevel = options.secretLevel,
+                                )
+                                if (options.shredOriginals) {
+                                    FastFileShredder.shredFile(src, context)
+                                }
+                                outFile
+                            }
+                        }
+                        result.onSuccess { outFile ->
+                            val suffix = if (options.shredOriginals) "，原文件已粉碎删除" else ""
+                            Toast.makeText(
+                                context,
+                                "已加密至 ${outFile.parentFile?.name}/${outFile.name}$suffix",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            if (options.shredOriginals) {
+                                distributor.markPendingRemoval(setOf(media.id), PendingRemovalScope.NON_TRASH)
+                                onTrashConfirmed()
+                            }
+                        }.onFailure { err ->
+                            Toast.makeText(context, "加密失败：${err.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+            )
+        }
+    }
 
     // The heart flips immediately via the distributor's optimistic override; the
     // underlying source catches up asynchronously.
@@ -185,6 +356,19 @@ fun <T : Media> MediaViewQuickBottomBar(
         placement = placement,
         castButton = castButton,
         onRotate = onRotate,
+        onAddToVault = if (placement == ViewerActionPlacement.BOTTOM) { media ->
+            pendingHideMedia = media
+            scope.launch { vaultSheetState.show() }
+        } else null,
+        onEncryptExternal = if (placement == ViewerActionPlacement.BOTTOM) { media ->
+            pendingEncryptMedia = media
+        } else null,
+        onIgnore = { media ->
+            ignoredMediaIds = ignoredMediaIds + media.id.toString()
+            distributor.markPendingRemoval(setOf(media.id), PendingRemovalScope.NON_TRASH)
+            Toast.makeText(context, mediaIgnoredToast, Toast.LENGTH_SHORT).show()
+            onTrashConfirmed()
+        },
         followThemeOverride = followThemeOverride,
         isFavorite = isFavorite,
         onToggleFavorite = { media, target ->

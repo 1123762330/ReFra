@@ -944,6 +944,10 @@ class MediaDistributorImpl @Inject constructor(
         repository.getSetting(Settings.Album.CUSTOM_GROUP_PATHS, emptySet())
             .stateIn(appScope, sharingMethod, emptySet())
 
+    private val ignoredMediaIdsFlow: StateFlow<Set<String>> =
+        repository.getSetting(Settings.Album.IGNORED_MEDIA_IDS, emptySet())
+            .stateIn(appScope, sharingMethod, emptySet())
+
     override val albumsFlow: StateFlow<AlbumState> = combine(
             _rawAlbumsFlow
                 .onEach { StartupTracer.begin("albums.dep.getAlbums(${it?.data?.size ?: 0})").also { s -> StartupTracer.end(s) } },
@@ -1435,6 +1439,7 @@ class MediaDistributorImpl @Inject constructor(
             _cloudAlbumMembers,
             timelineDateHeaders,
             favoritesSortFlow,
+            ignoredMediaIdsFlow,
         ) { values ->
             combineEmissionCount++
             val combineSpan = StartupTracer.begin("$tag.combine_body(#$combineEmissionCount)")
@@ -1462,6 +1467,8 @@ class MediaDistributorImpl @Inject constructor(
             val timelineDateHeadersEnabled = values[12] as Boolean
             val favoritesSort = values[13] as Settings.Album.LastSort
             @Suppress("UNCHECKED_CAST")
+            val ignoredMediaIds = values[14] as Set<String>
+            @Suppress("UNCHECKED_CAST")
             val cloudAlbumMembers = values[11] as Map<CloudAlbumMemberId, Set<CloudAlbumMemberId>>
             
             val (defaultDateFormat, extendedDateFormat, weeklyDateFormat) = dateFormats
@@ -1485,6 +1492,9 @@ class MediaDistributorImpl @Inject constructor(
             val lockedAlbumIds = lockedAlbums.mapTo(HashSet()) { it.id }
             val data = (result.data ?: emptyList()).toMutableList().apply {
                 removeAll { media -> blacklistedAlbums.any { it.shouldIgnore(media, albumId) } }
+                if (!isTrash && ignoredMediaIds.isNotEmpty()) {
+                    removeAll { media -> !media.isCloud && media.id.toString() in ignoredMediaIds }
+                }
                 if (isMainTimeline) {
                     removeAll { media -> media.albumID in lockedAlbumIds }
                 }

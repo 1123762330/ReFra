@@ -178,4 +178,9 @@
     <string name="home_shortcut_vault">保险箱</string>
     <string name="home_shortcut_camera">相机</string>
     <string name="home_shortcut_none">无</string>
+    <string name="ignore_media">忽略</string>
+    <string name="action_desc_ignore_item">不删除原文件，仅在时间线和相册中隐藏当前项目</string>
+    <string name="action_desc_hide_item">将当前项目加密并移入保险箱隐藏</string>
+    <string name="encrypt_external">加密文件</string>
+    <string name="action_desc_encrypt_external_item">加密为与 myFileEncrypt 互通的 .sa / .ssa 文件</string>
 </resources>

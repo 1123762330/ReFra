@@ -99,6 +99,8 @@
     <string name="security_encryption_database_fallback">设置已加密；由于无法打开加密存储，数据库当前正回退使用明文存储</string>
     <string name="security_private_folder_summary_none">未配置</string>
     <string name="security_private_folder_summary">%1$s</string>
+    <string name="security_encrypted_files">加密文件（.sa / .ssa）</string>
+    <string name="security_encrypted_files_summary">批量目录加解密与预览，与 myFileEncrypt 完全互通，卸载不丢失</string>
     <string name="smart_scan_preparing_stage">正在准备此阶段…</string>
     <string name="smart_scan_eta_under_minute">预计剩余不足 1 分钟</string>
     <string name="smart_scan_eta_minutes">预计剩余约 %1$d 分钟</string>

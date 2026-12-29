@@ -178,4 +178,9 @@
     <string name="timeline_open_place">Show photos taken in %1$s</string>
     <string name="timeline_open_months">Show all months</string>
     <string name="timeline_select_month">Select %1$s</string>
+    <string name="ignore_media">Ignore</string>
+    <string name="action_desc_ignore_item">Hide this item from timeline and albums without deleting it</string>
+    <string name="action_desc_hide_item">Encrypt and hide the current item in the vault</string>
+    <string name="encrypt_external">Encrypt file</string>
+    <string name="action_desc_encrypt_external_item">Encrypt this file to .sa / .ssa compatible with myFileEncrypt</string>
 </resources>

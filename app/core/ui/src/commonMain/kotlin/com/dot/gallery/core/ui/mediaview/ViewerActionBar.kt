@@ -13,11 +13,14 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EnhancedEncryption
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.ImageSearch
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.ScreenRotationAlt
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.StringResource
@@ -26,7 +29,10 @@ import com.dot.gallery.core.ui.generated.resources.action_desc_cast_item
 import com.dot.gallery.core.ui.generated.resources.action_desc_copy_item
 import com.dot.gallery.core.ui.generated.resources.action_desc_download_item
 import com.dot.gallery.core.ui.generated.resources.action_desc_edit_item
+import com.dot.gallery.core.ui.generated.resources.action_desc_encrypt_external_item
 import com.dot.gallery.core.ui.generated.resources.action_desc_favorite_item
+import com.dot.gallery.core.ui.generated.resources.action_desc_hide_item
+import com.dot.gallery.core.ui.generated.resources.action_desc_ignore_item
 import com.dot.gallery.core.ui.generated.resources.action_desc_open_item
 import com.dot.gallery.core.ui.generated.resources.action_desc_rename_item
 import com.dot.gallery.core.ui.generated.resources.action_desc_restore_item
@@ -38,7 +44,10 @@ import com.dot.gallery.core.ui.generated.resources.cast
 import com.dot.gallery.core.ui.generated.resources.copy_to_clipboard
 import com.dot.gallery.core.ui.generated.resources.download
 import com.dot.gallery.core.ui.generated.resources.edit
+import com.dot.gallery.core.ui.generated.resources.encrypt_external
 import com.dot.gallery.core.ui.generated.resources.favorite
+import com.dot.gallery.core.ui.generated.resources.hide
+import com.dot.gallery.core.ui.generated.resources.ignore_media
 import com.dot.gallery.core.ui.generated.resources.open_with
 import com.dot.gallery.core.ui.generated.resources.rename
 import com.dot.gallery.core.ui.generated.resources.restore
@@ -103,6 +112,18 @@ enum class ViewerQuickAction(
         labelRes = Res.string.rotate,
         descriptionRes = Res.string.action_desc_rotate_item,
     ),
+    ADD_TO_VAULT(
+        labelRes = Res.string.hide,
+        descriptionRes = Res.string.action_desc_hide_item,
+    ),
+    ENCRYPT_EXTERNAL(
+        labelRes = Res.string.encrypt_external,
+        descriptionRes = Res.string.action_desc_encrypt_external_item,
+    ),
+    IGNORE(
+        labelRes = Res.string.ignore_media,
+        descriptionRes = Res.string.action_desc_ignore_item,
+    ),
     TRASH(
         labelRes = Res.string.trash,
         descriptionRes = Res.string.action_desc_trash_item,
@@ -121,6 +142,9 @@ enum class ViewerQuickAction(
             RENAME -> Icons.Outlined.DriveFileRenameOutline
             EDIT -> Icons.Outlined.Edit
             ROTATE -> Icons.Outlined.ScreenRotationAlt
+            ADD_TO_VAULT -> Icons.Outlined.EnhancedEncryption
+            ENCRYPT_EXTERNAL -> Icons.Outlined.Lock
+            IGNORE -> Icons.Outlined.VisibilityOff
             TRASH -> Icons.Outlined.DeleteOutline
         }
 }

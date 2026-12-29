@@ -98,13 +98,6 @@ fun TimelineNavActions(extraItems: List<OptionItem> = emptyList()) {
                 ),
             )
         }
-        add(
-            OptionItem(
-                icon = Icons.Outlined.CloudUpload,
-                text = stringResource(Res.string.cloud_backup_dashboard_title),
-                onClick = { openRoute(Screen.CloudBackupDashboardScreen()) },
-            ),
-        )
         if (hasUnreadRelease) {
             add(
                 OptionItem(

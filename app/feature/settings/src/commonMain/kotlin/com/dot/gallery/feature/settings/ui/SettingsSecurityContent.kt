@@ -86,6 +86,8 @@ import com.dot.gallery.feature.settings.generated.resources.security_metadata_is
 import com.dot.gallery.feature.settings.generated.resources.security_metadata_isolation_shared
 import com.dot.gallery.feature.settings.generated.resources.security_metadata_isolation_shared_summary
 import com.dot.gallery.feature.settings.generated.resources.security_metadata_isolation_summary
+import com.dot.gallery.feature.settings.generated.resources.security_encrypted_files
+import com.dot.gallery.feature.settings.generated.resources.security_encrypted_files_summary
 import com.dot.gallery.feature.settings.generated.resources.security_private_folder
 import com.dot.gallery.feature.settings.generated.resources.security_private_folder_summary
 import com.dot.gallery.feature.settings.generated.resources.security_private_folder_summary_none
@@ -254,6 +256,7 @@ fun SettingsSecurityContent(
                 encryptionState = state.encryptionState,
                 privateFolderUri = privateFolderUri,
                 vaultEncryptBehavior = vaultEncryptBehavior,
+                onOpenEncryptedFiles = actions.onOpenEncryptedFiles,
                 onDetailClick = { detailKey = it },
                 listState = listState,
                 searchRoute = searchRoute,
@@ -274,6 +277,7 @@ private fun SecurityListScreen(
     encryptionState: EncryptionRuntimeState,
     privateFolderUri: String,
     vaultEncryptBehavior: String,
+    onOpenEncryptedFiles: (() -> Unit)?,
     onDetailClick: (String) -> Unit,
     listState: LazyListState,
     searchRoute: String?,
@@ -370,6 +374,16 @@ private fun SecurityListScreen(
             icon = Icons.Outlined.FolderSpecial,
             summary = privateFolderSummary,
             onClick = { onDetailClick(DETAIL_PRIVATE_FOLDER) },
+            screenPosition = Position.Middle
+        )
+
+        val encryptedFilesPref = rememberPreference(
+            onOpenEncryptedFiles,
+            title = stringResource(Res.string.security_encrypted_files),
+            icon = Icons.Outlined.EnhancedEncryption,
+            summary = stringResource(Res.string.security_encrypted_files_summary),
+            enabled = onOpenEncryptedFiles != null,
+            onClick = { onOpenEncryptedFiles?.invoke() },
             screenPosition = Position.Bottom
         )
 
@@ -390,7 +404,7 @@ private fun SecurityListScreen(
         return remember(
             privacyHeaderPref, secureModePref,
             sandboxHeaderPref, metadataIsolationPref, sandboxedDecodePref,
-            dataProtectionHeaderPref, encryptionStatusPref, privateFolderPref,
+            dataProtectionHeaderPref, encryptionStatusPref, privateFolderPref, encryptedFilesPref,
             vaultHeaderPref, vaultEncryptPref
         ) {
             mutableStateListOf(
@@ -402,6 +416,7 @@ private fun SecurityListScreen(
                 dataProtectionHeaderPref,
                 encryptionStatusPref,
                 privateFolderPref,
+                encryptedFilesPref,
                 vaultHeaderPref,
                 vaultEncryptPref,
             )

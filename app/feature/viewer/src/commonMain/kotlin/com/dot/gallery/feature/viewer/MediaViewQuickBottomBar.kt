@@ -21,6 +21,11 @@ import com.dot.gallery.core.ui.mediaview.VisualSearchTarget
 import com.dot.gallery.core.ui.mediaview.icon
 import com.dot.gallery.core.ui.mediaview.rememberViewerActionBarConfig
 import com.dot.gallery.core.ui.mediaview.tintIcon
+import com.dot.gallery.core.ui.generated.resources.Res
+import com.dot.gallery.core.ui.generated.resources.encrypt_external
+import com.dot.gallery.core.ui.generated.resources.hide
+import com.dot.gallery.core.ui.generated.resources.ignore_media
+import org.jetbrains.compose.resources.stringResource
 import com.dot.gallery.core.ui.util.AppBottomSheetState
 import com.dot.gallery.core.ui.util.rememberedDerivedState
 import com.dot.gallery.core.ui.settings.rememberPreference
@@ -90,6 +95,9 @@ fun <T : Media> MediaViewQuickBottomBar(
     castButton: (@Composable (followTheme: Boolean) -> Unit)? = null,
     // Rotate slot: null when rotation does not apply to the current item, which hides the action.
     onRotate: (() -> Unit)? = null,
+    onAddToVault: ((T) -> Unit)? = null,
+    onEncryptExternal: ((T) -> Unit)? = null,
+    onIgnore: ((T) -> Unit)? = null,
     followThemeOverride: Boolean? = null,
 ) {
     val visualPolicy = LocalMediaViewerVisualPolicy.current
@@ -243,6 +251,42 @@ fun <T : Media> MediaViewQuickBottomBar(
                                 followTheme = followTheme,
                                 onEdit = onEdit
                             )
+                        }
+                        ViewerQuickAction.ADD_TO_VAULT -> if (
+                            onAddToVault != null && !currentMedia.isCloud &&
+                            !currentMedia.isEncrypted && !isPrivateFolderItem && currentVault == null
+                        ) {
+                            MediaViewButton(
+                                currentMedia = currentMedia,
+                                imageVector = ViewerQuickAction.ADD_TO_VAULT.icon,
+                                title = stringResource(Res.string.hide),
+                                followTheme = followTheme,
+                                enabled = enabled,
+                            ) { onAddToVault(currentMedia) }
+                        }
+                        ViewerQuickAction.ENCRYPT_EXTERNAL -> if (
+                            onEncryptExternal != null && !currentMedia.isCloud &&
+                            !currentMedia.isEncrypted && !isPrivateFolderItem && currentVault == null
+                        ) {
+                            MediaViewButton(
+                                currentMedia = currentMedia,
+                                imageVector = ViewerQuickAction.ENCRYPT_EXTERNAL.icon,
+                                title = stringResource(Res.string.encrypt_external),
+                                followTheme = followTheme,
+                                enabled = enabled,
+                            ) { onEncryptExternal(currentMedia) }
+                        }
+                        ViewerQuickAction.IGNORE -> if (
+                            onIgnore != null && !currentMedia.isCloud &&
+                            !currentMedia.isEncrypted && !isPrivateFolderItem && currentVault == null
+                        ) {
+                            MediaViewButton(
+                                currentMedia = currentMedia,
+                                imageVector = ViewerQuickAction.IGNORE.icon,
+                                title = stringResource(Res.string.ignore_media),
+                                followTheme = followTheme,
+                                enabled = enabled,
+                            ) { onIgnore(currentMedia) }
                         }
                         ViewerQuickAction.TRASH -> if (capabilities.trash) {
                             // Private-folder items are SAF documents; deleting them via a

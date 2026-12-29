@@ -102,4 +102,7 @@
         <item quantity="other">忽略 %1$d 个相册</item>
     </plurals>
     <string name="ignored_confirm_pattern">忽略匹配的相册</string>
+    <string name="ignored_photos_title">已忽略的单张照片</string>
+    <string name="ignored_photos_count">已单独隐藏 %1$d 张照片（原文件未删除）</string>
+    <string name="ignored_photos_restore_all">全部恢复</string>
 </resources>

@@ -8,48 +8,39 @@ package com.dot.gallery.feature.albums.ui
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.PhotoAlbum
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.dot.gallery.core.LocalMediaDistributor
-import com.dot.gallery.core.Position
 import com.dot.gallery.core.SettingsEntity
 import com.dot.gallery.core.presentation.components.GalleryDetailAction
 import com.dot.gallery.core.presentation.components.GalleryDetailCover
 import com.dot.gallery.core.presentation.components.GalleryDetailHeader
 import com.dot.gallery.core.presentation.components.GalleryDetailTopBar
 import com.dot.gallery.core.presentation.components.GalleryPageTopBarAction
-import com.dot.gallery.core.presentation.components.LocalMediaImageRenderer
 import com.dot.gallery.core.presentation.components.galleryDetailTopBarHeight
 import com.dot.gallery.core.presentation.components.rememberDetailHeaderCollapsed
 import com.dot.gallery.core.presentation.util.LocalHazeState
 import com.dot.gallery.core.presentation.util.mediaSharedElement
 import com.dot.gallery.core.ui.components.SettingsItem
-import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
-import com.dot.gallery.domain.date.formatEpochSec
 import com.dot.gallery.domain.model.Album
 import com.dot.gallery.domain.model.AlbumGroup
 import com.dot.gallery.domain.model.AlbumGroupWithAlbums
@@ -61,16 +52,15 @@ import com.dot.gallery.feature.albums.generated.resources.group_album_count
 import com.dot.gallery.feature.albums.generated.resources.group_members_header
 import com.dot.gallery.feature.albums.generated.resources.no_groups
 import com.dot.gallery.feature.albums.generated.resources.s_items
-import com.dot.gallery.feature.albums.ui.components.AlbumOptionSheet
+import com.dot.gallery.feature.albums.ui.components.AlbumComponent
 import dev.chrisbanes.haze.hazeSource
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * An album group: the detail header (cover, name, album and item counts, Rename and Add albums),
- * then its member albums as rows. A long press on a row opens the album's option sheet. The app
- * keeps the MediaStore delete/trash launcher seam via [onMoveAlbumToTrash].
+ * then its member albums laid out as a 2-column grid. A long press opens the album's option sheet.
+ * The app keeps the MediaStore delete/trash launcher seam via [onMoveAlbumToTrash].
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -80,7 +70,7 @@ fun AlbumGroupViewContent(
     onAlbumLongClick: (Album) -> Unit,
     onMoveAlbumToTrash: (Album) -> Unit,
     onIgnoreAlbum: (Album) -> Unit,
-    onRemoveFromGroup: ((Album) -> Unit)?,
+    onRemoveFromGroup: (Album) -> Unit,
     onRenameGroup: (AlbumGroupWithAlbums) -> Unit,
     onAddAlbums: ((groupId: Long) -> Unit)? = null,
     supportsTrash: Boolean = true,
@@ -97,8 +87,8 @@ fun AlbumGroupViewContent(
     val title = group?.group?.label.orEmpty()
 
     val hazeState = LocalHazeState.current
-    val listState = rememberLazyListState()
-    val collapsed by rememberDetailHeaderCollapsed(listState)
+    val gridState = rememberLazyGridState()
+    val collapsed by rememberDetailHeaderCollapsed(gridState)
     val albumCount = pluralStringResource(Res.plurals.group_album_count, groupAlbums.size, groupAlbums.size)
     val itemCount = stringResource(Res.string.s_items, (group?.totalCount ?: 0L).toString())
     val groupLabel = stringResource(Res.string.detail_album_group)
@@ -106,14 +96,22 @@ fun AlbumGroupViewContent(
     val addLabel = stringResource(Res.string.group_add_albums)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            state = gridState,
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(hazeState),
-            contentPadding = PaddingValues(top = galleryDetailTopBarHeight(), bottom = 16.dp + 64.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = galleryDetailTopBarHeight(),
+                bottom = 16.dp + 64.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "header") {
+            item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
                 GalleryDetailHeader(
                     title = title,
                     stats = listOf(groupLabel, albumCount, itemCount).joinToString(" · "),
@@ -143,42 +141,32 @@ fun AlbumGroupViewContent(
                     } else null,
                 )
             }
-            item(key = "membersHeader") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    SettingsItem(item = SettingsEntity.Header(title = stringResource(Res.string.group_members_header)))
-                }
+            item(key = "membersHeader", span = { GridItemSpan(maxLineSpan) }) {
+                SettingsItem(item = SettingsEntity.Header(title = stringResource(Res.string.group_members_header)))
             }
-            itemsIndexed(items = groupAlbums, key = { _, album -> album.key }) { index, album ->
-                GroupMemberRow(
-                    album = album,
+            items(items = groupAlbums, key = { album -> album.key }) { album ->
+                AlbumComponent(
+                    modifier = Modifier.animateItem(),
                     thumbnailModifier = with(sharedTransitionScope) {
                         Modifier.mediaSharedElement(album = album, animatedVisibilityScope = animatedContentScope)
                     },
-                    position = when {
-                        groupAlbums.size == 1 -> Position.Alone
-                        index == 0 -> Position.Top
-                        index == groupAlbums.lastIndex -> Position.Bottom
-                        else -> Position.Middle
-                    },
-                    onClick = { onAlbumClick(album) },
+                    album = album,
+                    onItemClick = onAlbumClick,
                     onTogglePinClick = onAlbumLongClick,
                     onMoveAlbumToTrash = onMoveAlbumToTrash,
-                    onIgnoreAlbum = onIgnoreAlbum,
+                    onToggleIgnoreClick = onIgnoreAlbum,
                     onRemoveFromGroup = if (isAutoDirectoryGroup) null else onRemoveFromGroup,
                     supportsTrash = supportsTrash,
                     thumbnailActions = thumbnailActions,
-                    modifier = Modifier
-                        .animateItem()
-                        .padding(horizontal = 16.dp),
                 )
             }
             if (groupAlbums.isEmpty()) {
-                item(key = "emptyGroup") {
+                item(key = "emptyGroup", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         text = stringResource(Res.string.no_groups),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
                     )
                 }
             }
@@ -210,71 +198,4 @@ fun AlbumGroupViewContent(
             },
         )
     }
-}
-
-/** A member album: its thumbnail, name, item count and newest month; long press for options. */
-@Composable
-private fun GroupMemberRow(
-    album: Album,
-    thumbnailModifier: Modifier,
-    position: Position,
-    onClick: () -> Unit,
-    onTogglePinClick: (Album) -> Unit,
-    onMoveAlbumToTrash: (Album) -> Unit,
-    onIgnoreAlbum: (Album) -> Unit,
-    onRemoveFromGroup: ((Album) -> Unit)?,
-    supportsTrash: Boolean,
-    thumbnailActions: AlbumThumbnailActions?,
-    modifier: Modifier = Modifier,
-) {
-    val scope = rememberCoroutineScope()
-    val optionsSheetState = rememberAppBottomSheetState()
-    AlbumOptionSheet(
-        album = album,
-        appBottomSheetState = optionsSheetState,
-        onMoveAlbumToTrash = onMoveAlbumToTrash,
-        onTogglePinClick = onTogglePinClick,
-        onToggleIgnoreClick = onIgnoreAlbum,
-        onRemoveFromGroup = onRemoveFromGroup,
-        supportsTrash = supportsTrash,
-        thumbnailActions = thumbnailActions,
-    )
-    val items = stringResource(Res.string.s_items, album.count.toString())
-    val newest = albumMonthLabel(album.timestamp)
-    SettingsItem(
-        modifier = modifier.fillMaxWidth(),
-        item = SettingsEntity.Preference(
-            icon = Icons.Outlined.PhotoAlbum,
-            title = album.label,
-            summary = listOfNotNull(items, newest).joinToString(" · "),
-            screenPosition = position,
-            onClick = onClick,
-            onLongClick = { scope.launch { optionsSheetState.show() } },
-        ),
-        customIcon = { _, _, _ ->
-            LocalMediaImageRenderer.current.RenderImage(
-                modifier = thumbnailModifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-                model = album.uri.toString(),
-                contentScale = ContentScale.Crop,
-                contentDescription = null,
-                signature = album,
-            )
-        },
-        customTrailingContent = {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    )
-}
-
-/** "Jul 2026" for an album's newest timestamp, in seconds or milliseconds; null when unset. */
-private fun albumMonthLabel(timestamp: Long): String? {
-    if (timestamp <= 0) return null
-    val seconds = if (timestamp > 100_000_000_000L) timestamp / 1000 else timestamp
-    return seconds.formatEpochSec("MMM yyyy")
 }

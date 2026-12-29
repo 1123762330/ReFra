@@ -230,6 +230,7 @@ object SettingsKeys {
     val mergeAlbumsByName = PrefKey.bool("merge_albums_by_name", default = true)
     val groupAlbumsByDirectory = PrefKey.bool("group_albums_by_directory", default = true)
     val customGroupPaths = PrefKey.stringSet("custom_group_paths", default = emptySet())
+    val ignoredMediaIds = PrefKey.stringSet("ignored_media_ids", default = emptySet())
     val albumSectionsEnabled = PrefKey.bool("album_sections_enabled", default = false)
     val showMediaTypeAlbums = PrefKey.bool("show_media_type_albums", default = true)
     val showPinnedAlbums = PrefKey.bool("show_pinned_albums", default = true)

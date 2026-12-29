@@ -128,6 +128,9 @@ data class ViewerActionBarConfig(
             ViewerQuickAction.DOWNLOAD,
             ViewerQuickAction.RENAME,
             ViewerQuickAction.EDIT,
+            ViewerQuickAction.ADD_TO_VAULT,
+            ViewerQuickAction.ENCRYPT_EXTERNAL,
+            ViewerQuickAction.IGNORE,
             ViewerQuickAction.TRASH,
         )
     }

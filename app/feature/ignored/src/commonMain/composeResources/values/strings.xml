@@ -109,4 +109,7 @@
         <item quantity="other">Ignore %1$d albums</item>
     </plurals>
     <string name="ignored_confirm_pattern">Ignore matching albums</string>
+    <string name="ignored_photos_title">Ignored photos</string>
+    <string name="ignored_photos_count">%1$d photos hidden individually</string>
+    <string name="ignored_photos_restore_all">Restore all</string>
 </resources>

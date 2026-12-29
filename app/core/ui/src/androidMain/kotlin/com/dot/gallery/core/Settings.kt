@@ -231,6 +231,7 @@ object Settings {
 
         val GROUP_ALBUMS_BY_DIRECTORY = booleanPreferencesKey("group_albums_by_directory")
         val CUSTOM_GROUP_PATHS = stringSetPreferencesKey("custom_group_paths")
+        val IGNORED_MEDIA_IDS = stringSetPreferencesKey("ignored_media_ids")
 
         val ALBUM_SECTIONS_ENABLED = booleanPreferencesKey("album_sections_enabled")
 
