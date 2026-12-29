@@ -137,6 +137,7 @@ fun IgnoredContent(
     onAlbumClick: (IgnoredAlbum) -> Unit,
     ignoredPhotosCount: Int = 0,
     onRestoreIgnoredPhotos: () -> Unit = {},
+    ignoredPhotosContent: (@Composable () -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -178,6 +179,7 @@ fun IgnoredContent(
                     onRuleClick = onAlbumClick,
                     ignoredPhotosCount = ignoredPhotosCount,
                     onRestoreIgnoredPhotos = onRestoreIgnoredPhotos,
+                    ignoredPhotosContent = ignoredPhotosContent,
                 )
             }
         }
@@ -193,6 +195,7 @@ private fun IgnoredRuleList(
     onRuleClick: (IgnoredAlbum) -> Unit,
     ignoredPhotosCount: Int,
     onRestoreIgnoredPhotos: () -> Unit,
+    ignoredPhotosContent: (@Composable () -> Unit)?,
 ) {
     var filterName by rememberSaveable { mutableStateOf(RuleFilter.ALL.name) }
     val filter = RuleFilter.valueOf(filterName)
@@ -257,6 +260,13 @@ private fun IgnoredRuleList(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
+                    }
+                }
+            }
+            if (ignoredPhotosContent != null) {
+                item(key = "ignored_photos_grid") {
+                    Box(modifier = Modifier.contentWidth().padding(top = Spacing.Small)) {
+                        ignoredPhotosContent()
                     }
                 }
             }

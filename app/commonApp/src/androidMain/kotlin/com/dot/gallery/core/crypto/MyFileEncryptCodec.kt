@@ -168,17 +168,41 @@ object MyFileEncryptCodec {
         secretLevel: Boolean,
         reusedKey: SecretKey? = null,
         reusedSalt: ByteArray? = null,
+    ): File = FileInputStream(source).use { input ->
+        encryptStreamToSubfolder(
+            input = input,
+            targetDirSource = source,
+            fileName = source.name,
+            password = password,
+            secretLevel = secretLevel,
+            reusedKey = reusedKey,
+            reusedSalt = reusedSalt,
+        )
+    }
+
+    /** Encrypts an already-opened stream (e.g., ContentResolver Uri) into `<dir>/encrypted/`. */
+    fun encryptStreamToSubfolder(
+        input: InputStream,
+        targetDirSource: File,
+        fileName: String,
+        password: CharArray,
+        secretLevel: Boolean,
+        reusedKey: SecretKey? = null,
+        reusedSalt: ByteArray? = null,
     ): File {
-        val outDir = encryptedFolderFor(source).apply { mkdirs() }
-        val outFile = uniqueTargetFile(outDir, encryptedFileName(source.name, secretLevel))
+        val outDir = encryptedFolderFor(targetDirSource)
+        if (!outDir.exists() && !outDir.mkdirs()) {
+            throw IOException("无法创建目录：${outDir.absolutePath}（请开启「所有文件访问权限」）")
+        }
+        val outFile = uniqueTargetFile(outDir, encryptedFileName(fileName, secretLevel))
         val tmpFile = File(outDir, "${outFile.name}.part")
         try {
-            FileInputStream(source).buffered(BUFFER_SIZE).use { input ->
+            input.buffered(BUFFER_SIZE).use { bufferedInput ->
                 FileOutputStream(tmpFile).buffered(BUFFER_SIZE).use { output ->
                     if (reusedKey != null && reusedSalt != null) {
-                        encryptStreamChunkedGCM(input, output, reusedKey, reusedSalt, secretLevel)
+                        encryptStreamChunkedGCM(bufferedInput, output, reusedKey, reusedSalt, secretLevel)
                     } else {
-                        encryptStreamGCM(input, output, password, secretLevel)
+                        encryptStreamGCM(bufferedInput, output, password, secretLevel)
                     }
                 }
             }

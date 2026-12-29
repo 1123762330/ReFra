@@ -4,7 +4,10 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -71,6 +74,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.dot.gallery.core.AppIdentity
 import com.dot.gallery.core.crypto.FastFileShredder
 import com.dot.gallery.core.crypto.MyFileEncryptCodec
@@ -263,6 +269,19 @@ fun ExternalEncryptScreen(
     var isScanning by remember { mutableStateOf(false) }
     var encryptedFiles by remember { mutableStateOf<List<EncryptedFileEntry>>(emptyList()) }
     var sessionPassword by remember { mutableStateOf("") }
+    var hasAllFilesAccess by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager())
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasAllFilesAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var progressText by remember { mutableStateOf<String?>(null) }
     var progressDone by remember { mutableIntStateOf(0) }
@@ -392,6 +411,7 @@ fun ExternalEncryptScreen(
             progressDone = 0
             var ok = 0
             var fail = 0
+            var firstError: Throwable? = null
             withContext(Dispatchers.IO) {
                 entries.forEachIndexed { idx, entry ->
                     withContext(Dispatchers.Main) {
@@ -403,16 +423,24 @@ fun ExternalEncryptScreen(
                         MediaScannerConnection.scanFile(context, arrayOf(restored.absolutePath), null, null)
                         if (deleteEncrypted) FastFileShredder.shredFile(entry.file, context)
                     }
-                    if (res.isSuccess) ok++ else fail++
+                    if (res.isSuccess) ok++ else {
+                        fail++
+                        if (firstError == null) firstError = res.exceptionOrNull()
+                    }
                 }
             }
             progressText = null
-            Toast.makeText(context, "解密完成：成功 $ok，失败 $fail", Toast.LENGTH_LONG).show()
+            val errHint = firstError?.let { "\n原因：${it.javaClass.simpleName}: ${it.message}" }.orEmpty()
+            Toast.makeText(context, "解密完成：成功 $ok，失败 $fail$errHint", Toast.LENGTH_LONG).show()
             scanEncryptedFiles()
         }
     }
 
     fun runBatchEncryptFolder(target: FolderEncryptTarget, options: EncryptOptions) {
+        if (!hasAllFilesAccess) {
+            Toast.makeText(context, "请先点击顶部「去授权」开启所有文件访问权限", Toast.LENGTH_LONG).show()
+            return
+        }
         scope.launch {
             val files = withContext(Dispatchers.IO) {
                 target.dir.listFiles()?.filter {
@@ -427,6 +455,7 @@ fun ExternalEncryptScreen(
             progressDone = 0
             var ok = 0
             var fail = 0
+            var firstError: Throwable? = null
             withContext(Dispatchers.IO) {
                 val salt = MyFileEncryptCodec.generateSalt()
                 val key = MyFileEncryptCodec.deriveKeyPBKDF2(options.password.toCharArray(), salt)
@@ -445,13 +474,17 @@ fun ExternalEncryptScreen(
                         )
                         if (options.shredOriginals) FastFileShredder.shredFile(file, context)
                     }
-                    if (res.isSuccess) ok++ else fail++
+                    if (res.isSuccess) ok++ else {
+                        fail++
+                        if (firstError == null) firstError = res.exceptionOrNull()
+                    }
                 }
             }
             progressText = null
+            val errHint = firstError?.let { "\n原因：${it.javaClass.simpleName}: ${it.message}" }.orEmpty()
             Toast.makeText(
                 context,
-                "加密完成：成功 $ok，失败 $fail（输出至 ${target.dir.name}/encrypted/）",
+                "加密完成：成功 $ok，失败 $fail（输出至 ${target.dir.name}/encrypted/）$errHint",
                 Toast.LENGTH_LONG,
             ).show()
             scanEncryptedFiles()
@@ -484,6 +517,34 @@ fun ExternalEncryptScreen(
             TabRow(selectedTabIndex = selectedTab) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("已加密 (${encryptedFiles.size})") })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("批量目录加密") })
+            }
+            if (!hasAllFilesAccess) {
+                Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "需开启「所有文件访问权限」才能创建 encrypted/ 并写入 .sa/.ssa 文件",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = {
+                            val intent = Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                                data = Uri.fromParts("package", context.packageName, null)
+                            }
+                            runCatching { context.startActivity(intent) }
+                                .onFailure {
+                                    runCatching { context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                                        .onFailure { Toast.makeText(context, "请在系统设置中搜索「所有文件访问权限」手动授权", Toast.LENGTH_LONG).show() }
+                                }
+                        }) {
+                            Text("去授权", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
             }
             if (progressText != null) {
                 Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {

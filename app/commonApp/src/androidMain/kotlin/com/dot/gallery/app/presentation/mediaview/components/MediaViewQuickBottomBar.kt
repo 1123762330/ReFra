@@ -7,12 +7,19 @@ package com.dot.gallery.app.presentation.mediaview.components
 
 import android.content.Intent
 import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.activity.result.IntentSenderRequest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.RestoreFromTrash
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -161,6 +168,7 @@ fun <T : Media> MediaViewQuickBottomBar(
     val addToVaultSheetState = rememberAppBottomSheetState()
     var pendingHideMedia by remember { mutableStateOf<T?>(null) }
     var pendingEncryptMedia by remember { mutableStateOf<T?>(null) }
+    var showAllFilesPrompt by remember { mutableStateOf(false) }
     var hideTargetVault by remember { mutableStateOf<Vault?>(null) }
     val vaultSelectorGate = rememberVaultSelectorGate()
     val hideResult = rememberActivityResult(onResultOk = {
@@ -265,16 +273,25 @@ fun <T : Media> MediaViewQuickBottomBar(
                 onDismiss = { pendingEncryptMedia = null },
                 onConfirm = { options ->
                     pendingEncryptMedia = null
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+                        showAllFilesPrompt = true
+                        return@EncryptOptionsDialog
+                    }
+                    if (media.path.isBlank()) {
+                        Toast.makeText(context, "无法获取原文件路径，请确认本地存储访问权限", Toast.LENGTH_LONG).show()
+                        return@EncryptOptionsDialog
+                    }
+                    Toast.makeText(context, "正在加密 ${media.label}…", Toast.LENGTH_SHORT).show()
                     scope.launch {
                         val src = File(media.path)
-                        if (!src.exists() || !src.isFile) {
-                            Toast.makeText(context, "无法访问原文件：${media.path}", Toast.LENGTH_LONG).show()
-                            return@launch
-                        }
                         val result = withContext(Dispatchers.IO) {
                             runCatching {
-                                val outFile = MyFileEncryptCodec.encryptFileToSubfolder(
-                                    source = src,
+                                val stream = context.contentResolver.openInputStream(media.getUri())
+                                    ?: throw IllegalStateException("无法打开原文件流")
+                                val outFile = MyFileEncryptCodec.encryptStreamToSubfolder(
+                                    input = stream,
+                                    targetDirSource = src,
+                                    fileName = src.name.ifBlank { media.label },
                                     password = options.password.toCharArray(),
                                     secretLevel = options.secretLevel,
                                 )
@@ -296,9 +313,36 @@ fun <T : Media> MediaViewQuickBottomBar(
                                 onTrashConfirmed()
                             }
                         }.onFailure { err ->
-                            Toast.makeText(context, "加密失败：${err.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(
+                                context,
+                                "加密失败：${err.javaClass.simpleName}: ${err.message}",
+                                Toast.LENGTH_LONG,
+                            ).show()
                         }
                     }
+                },
+            )
+        }
+        if (showAllFilesPrompt) {
+            AlertDialog(
+                onDismissRequest = { showAllFilesPrompt = false },
+                title = { Text("需要「所有文件访问权限」") },
+                text = { Text("Android 11+ 在相册同级创建 encrypted/ 目录并写入 .sa / .ssa 文件需要开启「所有文件访问权限」。") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showAllFilesPrompt = false
+                        val intent = Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
+                        runCatching { context.startActivity(intent) }
+                            .onFailure {
+                                runCatching { context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                                    .onFailure { Toast.makeText(context, "无法打开权限设置页，请在系统设置中搜索「所有文件访问权限」", Toast.LENGTH_LONG).show() }
+                            }
+                    }) { Text("前往开启") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showAllFilesPrompt = false }) { Text("取消") }
                 },
             )
         }
