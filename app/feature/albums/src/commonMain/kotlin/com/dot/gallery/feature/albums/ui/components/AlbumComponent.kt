@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.FolderSpecial
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Folder
@@ -51,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -452,6 +454,9 @@ fun AlbumRowComponent(
     }
 }
 
+/** Optional host callback provided by NavigationComp to mark a local album directory as a private folder. */
+val LocalSetPrivateFolder = compositionLocalOf<((Album) -> Unit)?> { null }
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AlbumOptionSheet(
@@ -546,6 +551,7 @@ fun AlbumOptionSheet(
     }
     val errorContainer = MaterialTheme.colorScheme.errorContainer
     val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
+    val setPrivateFolder = LocalSetPrivateFolder.current
     val optionList = remember(
         errorContainer,
         onErrorContainer,
@@ -553,6 +559,7 @@ fun AlbumOptionSheet(
         onTogglePinClick,
         onToggleIgnoreClick,
         onToggleLockClick,
+        setPrivateFolder,
         onAddToGroup,
         onAddToCollection,
         onRemoveFromGroup,
@@ -636,6 +643,20 @@ fun AlbumOptionSheet(
                             scope.launch {
                                 appBottomSheetState.hide()
                                 onToggleIgnoreClick(album)
+                            }
+                        }
+                    )
+                )
+            }
+            if (setPrivateFolder != null && !isCloudAlbum && !MergedSubfolderAlbum.isVirtualAlbumId(album.id)) {
+                add(
+                    OptionItem(
+                        icon = Icons.Outlined.FolderSpecial,
+                        text = "设为私密文件夹",
+                        onClick = {
+                            scope.launch {
+                                appBottomSheetState.hide()
+                                setPrivateFolder(album)
                             }
                         }
                     )

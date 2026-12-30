@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
@@ -59,6 +63,7 @@ import com.dot.gallery.feature.ignored.ui.IgnoredContent
 import com.dot.gallery.feature.ignored.ui.IgnoredRuleEdit
 import com.dot.gallery.feature.ignored.ui.IgnoredRuleSheet
 import com.dot.gallery.feature.ignored.ui.IgnoredViewModel
+import com.dot.gallery.feature.ignored.ui.ruleAlbumIds
 import com.dot.gallery.feature.ignored.ui.setup.IgnoredSetupSheet
 import com.dot.gallery.feature.ignored.ui.setup.IgnoredSetupViewModel
 import com.dot.gallery.feature.ignored.ui.setup.SetupStep
@@ -87,6 +92,26 @@ fun IgnoredScreen(
     var ignoredMediaIds by rememberPreference(SettingsKeys.ignoredMediaIds)
     var ignoredPhotos by remember { mutableStateOf<List<UriMedia>>(emptyList()) }
     var previewPhoto by remember { mutableStateOf<UriMedia?>(null) }
+    var browsingRule by remember { mutableStateOf<IgnoredAlbum?>(null) }
+    var browsingPhotos by remember { mutableStateOf<List<UriMedia>>(emptyList()) }
+
+    LaunchedEffect(browsingRule) {
+        val rule = browsingRule
+        if (rule == null) {
+            browsingPhotos = emptyList()
+            return@LaunchedEffect
+        }
+        val targetIds = rule.ruleAlbumIds.toSet()
+        browsingPhotos = withContext(Dispatchers.IO) {
+            runCatching {
+                MediaFlow(
+                    contentResolver = context.contentResolver,
+                    buckedId = MediaStoreBuckets.MEDIA_STORE_BUCKET_TIMELINE.id,
+                    skipBatching = true,
+                ).flowData().first().filter { it.albumID in targetIds }
+            }.getOrDefault(emptyList())
+        }
+    }
 
     // Query raw MediaStore directly because MediaDistributorImpl filters ignoredMediaIds out of timelineMediaFlow.
     LaunchedEffect(ignoredMediaIds) {
@@ -235,15 +260,17 @@ fun IgnoredScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Button(
-                        onClick = {
-                            distributor.unmarkPendingRemoval(listOf(media.id))
-                            ignoredMediaIds = ignoredMediaIds - media.id.toString()
-                            previewPhoto = null
-                        },
-                    ) {
-                        Icon(Icons.Outlined.Visibility, null, modifier = Modifier.size(18.dp))
-                        Text("  恢复显示")
+                    if (media.id.toString() in ignoredMediaIds) {
+                        Button(
+                            onClick = {
+                                distributor.unmarkPendingRemoval(listOf(media.id))
+                                ignoredMediaIds = ignoredMediaIds - media.id.toString()
+                                previewPhoto = null
+                            },
+                        ) {
+                            Icon(Icons.Outlined.Visibility, null, modifier = Modifier.size(18.dp))
+                            Text("  恢复显示")
+                        }
                     }
                     TextButton(onClick = { previewPhoto = null }) {
                         Text("关闭", color = MaterialTheme.colorScheme.inverseOnSurface)
@@ -274,8 +301,68 @@ fun IgnoredScreen(
                 if (snackbarHostState.showStoppedIgnoring(rule)) vm.updateIgnoredAlbum(rule)
             }
         },
+        onBrowseAlbums = { rule -> browsingRule = rule },
         onDismiss = { selectedRule = null }
     )
+
+    browsingRule?.let { rule ->
+        Dialog(
+            onDismissRequest = { browsingRule = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(top = 36.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${rule.matchedAlbums.joinToString().ifEmpty { "已忽略相册" }} (${browsingPhotos.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    IconButton(onClick = { browsingRule = null }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "关闭")
+                    }
+                }
+                if (browsingPhotos.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("该规则下暂无可见媒体", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(browsingPhotos, key = { it.id }) { media ->
+                            Box(
+                                modifier = Modifier
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { previewPhoto = media },
+                            ) {
+                                LocalMediaImageRenderer.current.RenderImage(
+                                    modifier = Modifier.fillMaxSize(),
+                                    model = media.getUri(),
+                                    contentScale = ContentScale.Crop,
+                                    contentDescription = media.label,
+                                    signature = media,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     IgnoredSetupSheet(
         sheetState = setupSheetState,

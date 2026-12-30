@@ -57,6 +57,7 @@ object SettingsKeys {
     val sandboxedDecode = PrefKey.bool("sandboxed_decode", default = false)
     val privateFolderEnabled = PrefKey.bool("private_folder_enabled", default = false)
     val privateFolderUri = PrefKey.string("private_folder_uri", default = "")
+    val privateFolderPaths = PrefKey.stringSet("private_folder_paths")
 
     val noClassification = PrefKey.bool("no_classification", default = false)
     val categoriesExcludeVideos = PrefKey.bool("categories_exclude_videos", default = false)
@@ -230,6 +231,8 @@ object SettingsKeys {
     val mergeAlbumsByName = PrefKey.bool("merge_albums_by_name", default = true)
     val groupAlbumsByDirectory = PrefKey.bool("group_albums_by_directory", default = true)
     val customGroupPaths = PrefKey.stringSet("custom_group_paths", default = emptySet())
+    val includedDirectories = PrefKey.stringSet("included_directories", default = emptySet())
+    val excludedDirectories = PrefKey.stringSet("excluded_directories", default = emptySet())
     val ignoredMediaIds = PrefKey.stringSet("ignored_media_ids", default = emptySet())
     val albumSectionsEnabled = PrefKey.bool("album_sections_enabled", default = false)
     val showMediaTypeAlbums = PrefKey.bool("show_media_type_albums", default = true)

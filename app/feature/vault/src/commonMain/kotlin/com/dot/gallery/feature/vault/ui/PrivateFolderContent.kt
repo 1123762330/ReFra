@@ -298,14 +298,14 @@ fun PrivateFolderContent(
                     metadataState = metadataState,
                     allowSelection = true,
                     showSearchBar = false,
-                    enableStickyHeaders = true,
+                    enableStickyHeaders = false,
                     stickyHeaderTopOffset = topBarHeight,
                     paddingValues = PaddingValues(
                         top = topBarHeight,
                         bottom = paddingValues.calculateBottomPadding() + 128.dp
                     ),
                     canScroll = canScroll,
-                    allowHeaders = true,
+                    allowHeaders = false,
                     groupMethod = GROUP_NORMAL,
                     isScrolling = isScrolling,
                     emptyContent = { EmptyMedia() },

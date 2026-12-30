@@ -90,7 +90,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -303,6 +306,7 @@ internal fun topBarButtonsSummary(enabled: List<String>, none: String): String =
 private const val DETAIL_MERGE_ALBUMS = "merge_albums"
 private const val DETAIL_ALBUM_SECTIONS = "album_sections"
 private const val DETAIL_CUSTOM_GROUP_PATHS = "custom_group_paths"
+private const val DETAIL_DIR_FILTERS = "directory_filters"
 private const val DETAIL_THUMBNAIL_BADGES = "thumbnail_badges"
 private const val DETAIL_DATE_HEADERS = "date_headers"
 private const val DETAIL_GROUP_METHOD = "group_method"
@@ -336,6 +340,8 @@ fun SettingsTimelineAlbumsContent(
     var mergeAlbumsByName by rememberPreference(SettingsKeys.mergeAlbumsByName)
     var groupAlbumsByDirectory by rememberPreference(SettingsKeys.groupAlbumsByDirectory)
     var customGroupPaths by rememberPreference(SettingsKeys.customGroupPaths)
+    var includedDirectories by rememberPreference(SettingsKeys.includedDirectories)
+    var excludedDirectories by rememberPreference(SettingsKeys.excludedDirectories)
     var albumLabelsOnCover by rememberPreference(SettingsKeys.albumLabelsOnCover)
     var albumLabelShowCount by rememberPreference(SettingsKeys.albumLabelShowCount)
     var albumSectionsEnabled by rememberPreference(SettingsKeys.albumSectionsEnabled)
@@ -496,6 +502,28 @@ fun SettingsTimelineAlbumsContent(
                     } else {
                         customGroupPaths.filterNot { it.lowercase() == target }.toSet()
                     }
+                },
+            )
+        }
+        DETAIL_DIR_FILTERS -> {
+            BackHandler { detailKey = null }
+            DirectoryFiltersDetailContent(
+                availablePaths = state.availableParentPaths,
+                includedPaths = includedDirectories,
+                excludedPaths = excludedDirectories,
+                onToggleIncluded = { path, enabled ->
+                    val target = path.lowercase()
+                    includedDirectories = if (enabled) includedDirectories + path
+                    else includedDirectories.filterNot { it.lowercase() == target }.toSet()
+                },
+                onToggleExcluded = { path, enabled ->
+                    val target = path.lowercase()
+                    excludedDirectories = if (enabled) excludedDirectories + path
+                    else excludedDirectories.filterNot { it.lowercase() == target }.toSet()
+                },
+                onClearAll = {
+                    includedDirectories = emptySet()
+                    excludedDirectories = emptySet()
                 },
             )
         }
@@ -664,6 +692,8 @@ fun SettingsTimelineAlbumsContent(
                 groupAlbumsByDirectory = groupAlbumsByDirectory,
                 onGroupAlbumsByDirectoryChange = { groupAlbumsByDirectory = it },
                 customGroupPathsCount = customGroupPaths.size,
+                includedDirsCount = includedDirectories.size,
+                excludedDirsCount = excludedDirectories.size,
                 albumLabelsOnCover = albumLabelsOnCover,
                 onAlbumLabelsOnCoverChange = { albumLabelsOnCover = it },
                 albumLabelShowCount = albumLabelShowCount,
@@ -709,6 +739,8 @@ private fun TimelineAlbumsListContent(
     groupAlbumsByDirectory: Boolean = true,
     onGroupAlbumsByDirectoryChange: (Boolean) -> Unit = {},
     customGroupPathsCount: Int = 0,
+    includedDirsCount: Int = 0,
+    excludedDirsCount: Int = 0,
     albumLabelsOnCover: Boolean = false,
     onAlbumLabelsOnCoverChange: (Boolean) -> Unit = {},
     albumLabelShowCount: Boolean = true,
@@ -902,6 +934,21 @@ private fun TimelineAlbumsListContent(
             screenPosition = Position.Middle
         )
 
+        val dirFiltersSummary = if (includedDirsCount == 0 && excludedDirsCount == 0) {
+            "默认显示全部目录"
+        } else {
+            "包含 $includedDirsCount 个 · 排除 $excludedDirsCount 个"
+        }
+        val dirFiltersPref = rememberPreference(
+            includedDirsCount,
+            excludedDirsCount,
+            title = "包含 / 排除目录",
+            icon = Icons.Outlined.FilterList,
+            summary = dirFiltersSummary,
+            onClick = { onDetailClick(DETAIL_DIR_FILTERS) },
+            screenPosition = Position.Middle
+        )
+
         val albumLabelsOnCoverPref = rememberSwitchPreference(
             albumLabelsOnCover,
             title = stringResource(Res.string.album_labels_on_cover),
@@ -1037,7 +1084,7 @@ private fun TimelineAlbumsListContent(
             timelineHeader, timelineLayoutPref, timelineOrderPref, groupSimilarMediaPref,
             allowGifAnimationPref, monthHighlightsPref, headerPlacesPref,
             dateHeaderPref, recheckCaptureDatesPref, topBarPref, storyCardsPref,
-            albumsHeader, mergeAlbumsByNamePref, groupAlbumsByDirectoryPref, customGroupPathsPref, albumLabelsOnCoverPref, albumLabelShowCountPref,
+            albumsHeader, mergeAlbumsByNamePref, groupAlbumsByDirectoryPref, customGroupPathsPref, dirFiltersPref, albumLabelsOnCoverPref, albumLabelShowCountPref,
             updateModifiedDatePref, albumSectionsPref,
             displayHeader, thumbnailBadgesPref,
             dateHeadersPref, groupMethodPref,
@@ -1060,6 +1107,7 @@ private fun TimelineAlbumsListContent(
                 add(mergeAlbumsByNamePref)
                 add(groupAlbumsByDirectoryPref)
                 add(customGroupPathsPref)
+                add(dirFiltersPref)
                 add(albumLabelsOnCoverPref)
                 add(albumLabelShowCountPref)
                 add(updateModifiedDatePref)
@@ -2094,6 +2142,107 @@ private fun CustomGroupPathsDetailContent(
                             screenPosition = position,
                         )
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectoryFiltersDetailContent(
+    availablePaths: List<Pair<String, Int>>,
+    includedPaths: Set<String>,
+    excludedPaths: Set<String>,
+    onToggleIncluded: (path: String, enabled: Boolean) -> Unit,
+    onToggleExcluded: (path: String, enabled: Boolean) -> Unit,
+    onClearAll: () -> Unit,
+) {
+    val listState = rememberLazyListState()
+    var tabIndex by remember { mutableIntStateOf(0) }
+    val activeSelected = remember(tabIndex, includedPaths, excludedPaths) {
+        (if (tabIndex == 0) includedPaths else excludedPaths).mapTo(hashSetOf()) { it.lowercase() }
+    }
+    Scaffold(
+        topBar = {
+            GalleryPageTopBar(
+                title = "包含 / 排除目录",
+                hazeState = LocalHazeState.current,
+                scrolled = rememberScrolledUnderTopBar(listState),
+                actions = {
+                    if (includedPaths.isNotEmpty() || excludedPaths.isNotEmpty()) {
+                        TextButton(onClick = onClearAll) { Text("清空") }
+                    }
+                },
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(LocalHazeState.current)
+                .padding(top = paddingValues.calculateTopPadding()),
+        ) {
+            TabRow(selectedTabIndex = tabIndex) {
+                Tab(selected = tabIndex == 0, onClick = { tabIndex = 0 }, text = { Text("包含目录 (${includedPaths.size})") })
+                Tab(selected = tabIndex == 1, onClick = { tabIndex = 1 }, text = { Text("排除目录 (${excludedPaths.size})") })
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = paddingValues.calculateBottomPadding() + 24.dp,
+                ),
+            ) {
+                item(key = "hint") {
+                    Text(
+                        text = if (tabIndex == 0) {
+                            "留空时默认显示全部目录；勾选后仅展示这些目录（及其子目录）下的媒体。"
+                        } else {
+                            "勾选的目录（及其子目录）将从时间线和相册中隐藏；若同时命中包含与排除，以排除为准。"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                    )
+                }
+                if (availablePaths.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            text = "暂无可选目录",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 24.dp),
+                        )
+                    }
+                } else {
+                    itemsIndexed(
+                        items = availablePaths,
+                        key = { _, item -> "${tabIndex}_${item.first.lowercase()}" },
+                    ) { index, (path, count) ->
+                        val position = when {
+                            availablePaths.size == 1 -> Position.Alone
+                            index == 0 -> Position.Top
+                            index == availablePaths.lastIndex -> Position.Bottom
+                            else -> Position.Middle
+                        }
+                        val isChecked = path.lowercase() in activeSelected
+                        SettingsItem(
+                            item = SettingsEntity.SwitchPreference(
+                                title = path,
+                                icon = Icons.Outlined.Folder,
+                                summary = "含 $count 个相册目录",
+                                isChecked = isChecked,
+                                onCheck = { enabled ->
+                                    if (tabIndex == 0) onToggleIncluded(path, enabled)
+                                    else onToggleExcluded(path, enabled)
+                                },
+                                screenPosition = position,
+                            )
+                        )
+                    }
                 }
             }
         }

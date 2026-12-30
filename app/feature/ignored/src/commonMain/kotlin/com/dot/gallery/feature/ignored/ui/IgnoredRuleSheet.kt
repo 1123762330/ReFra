@@ -80,6 +80,7 @@ fun IgnoredRuleSheet(
     onEdit: (IgnoredAlbum, IgnoredRuleEdit) -> Unit,
     onStopIgnoring: (IgnoredAlbum) -> Unit,
     onDismiss: () -> Unit,
+    onBrowseAlbums: ((IgnoredAlbum) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     if (sheetState.isVisible && rule != null) {
@@ -102,7 +103,8 @@ fun IgnoredRuleSheet(
                 rule = rule,
                 albums = albums,
                 onEdit = { edit -> hideThen { onEdit(rule, edit) } },
-                onStopIgnoring = { hideThen { onStopIgnoring(rule) } }
+                onStopIgnoring = { hideThen { onStopIgnoring(rule) } },
+                onBrowseAlbums = onBrowseAlbums?.let { cb -> { hideThen { cb(rule) } } },
             )
         }
     }
@@ -115,6 +117,7 @@ fun IgnoredRuleSheetContent(
     onEdit: (IgnoredRuleEdit) -> Unit,
     onStopIgnoring: () -> Unit,
     modifier: Modifier = Modifier,
+    onBrowseAlbums: (() -> Unit)? = null,
 ) {
     val albumsById = albums.associateBy { it.id }
     val albumIds = rule.ruleAlbumIds
@@ -182,13 +185,23 @@ fun IgnoredRuleSheetContent(
             position = Position.Bottom,
             onClick = { onEdit(IgnoredRuleEdit.NAME) }
         )
+        if (onBrowseAlbums != null && albumIds.isNotEmpty()) {
+            SheetButton(
+                text = "查看该规则下的照片",
+                onClick = onBrowseAlbums,
+                style = SheetButtonStyle.Primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Spacing.Large)
+            )
+        }
         SheetButton(
             text = stringResource(Res.string.ignored_stop),
             onClick = onStopIgnoring,
             style = SheetButtonStyle.Error,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = Spacing.Large)
+                .padding(top = if (onBrowseAlbums != null && albumIds.isNotEmpty()) Spacing.Small else Spacing.Large)
         )
     }
 }

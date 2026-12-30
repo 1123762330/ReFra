@@ -83,6 +83,7 @@ fun rememberLibraryRuntimeShortcuts(
     duplicates: LibraryDuplicates? = null,
 ): Map<LibraryShortcut, RuntimeShortcut> {
     val privateFolderUri by rememberPreference(SettingsKeys.privateFolderUri)
+    val privateFolderPaths by rememberPreference(SettingsKeys.privateFolderPaths)
     val colorScheme = MaterialTheme.colorScheme
     val map = LinkedHashMap<LibraryShortcut, RuntimeShortcut>()
     val shuffledFavorites = remember(previews.favoritePool, shuffleSeed) {
@@ -159,7 +160,7 @@ fun rememberLibraryRuntimeShortcuts(
         route = routes.memories,
         available = true
     )
-    if (privateFolderUri.isNotEmpty()) {
+    if (privateFolderUri.isNotEmpty() || privateFolderPaths.isNotEmpty()) {
         map[LibraryShortcut.PRIVATE_FOLDER] = RuntimeShortcut(
             shortcut = LibraryShortcut.PRIVATE_FOLDER,
             title = stringResource(Res.string.security_private_folder),

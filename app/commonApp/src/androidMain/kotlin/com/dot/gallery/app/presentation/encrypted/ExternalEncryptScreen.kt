@@ -29,10 +29,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -64,6 +66,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -76,15 +80,27 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.dot.gallery.core.AppIdentity
+import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.crypto.FastFileShredder
 import com.dot.gallery.core.crypto.MyFileEncryptCodec
+import com.dot.gallery.core.navigateUp
 import com.dot.gallery.core.presentation.components.GalleryPageTopBar
 import com.dot.gallery.core.presentation.components.GalleryPageTopBarAction
 import com.dot.gallery.core.presentation.components.rememberScrolledUnderTopBar
 import com.dot.gallery.core.presentation.util.LocalHazeState
 import com.dot.gallery.domain.model.AlbumState
+import com.dot.gallery.feature.vault.domain.model.GateMode
+import com.dot.gallery.feature.vault.domain.model.VaultAuthType
+import com.dot.gallery.feature.vault.domain.model.VaultGateAction
+import com.dot.gallery.feature.vault.domain.model.VerifyResult
+import com.dot.gallery.feature.vault.domain.util.VaultGatePolicy
+import com.dot.gallery.feature.vault.ui.PrivateFolderSecuritySetupContent
+import com.dot.gallery.feature.vault.ui.components.VaultPasswordUnlockDialog
+import com.dot.gallery.feature.vault.utils.VaultPasswordManager
+import com.dot.gallery.feature.vault.utils.rememberBiometricState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -256,14 +272,122 @@ private data class FolderEncryptTarget(
     val fileCount: Int,
 )
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ExternalEncryptScreen(
     albumsState: State<AlbumState>,
 ) {
     val context = LocalContext.current
+    val eventHandler = LocalEventHandler.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val hazeState = LocalHazeState.current
+
+    // Independent auth gate (reuses VaultPasswordManager with dedicated ENCRYPTED_FILES_UUID).
+    var isAuthenticated by remember { mutableStateOf(false) }
+    var gateResolved by remember { mutableStateOf(false) }
+    var gateAuthType by remember { mutableStateOf<VaultAuthType?>(null) }
+    var showUnlockDialog by remember { mutableStateOf(false) }
+    var unlockError by remember { mutableStateOf<String?>(null) }
+    var showSecurityDialog by remember { mutableStateOf(false) }
+    var currentGateMode by remember { mutableStateOf(GateMode.NONE) }
+    var reauthOnResume by remember { mutableStateOf(false) }
+
+    val biometricState = rememberBiometricState(
+        title = "解锁加密文件",
+        subtitle = "验证身份以访问 .sa / .ssa 加密文件",
+        onSuccess = {
+            isAuthenticated = true
+            gateResolved = true
+        },
+        onFailed = { eventHandler.navigateUp() },
+    )
+
+    suspend fun evaluateGate() {
+        val mode = VaultPasswordManager.getEncryptedFilesMode(context)
+        currentGateMode = mode
+        val credential = if (mode == GateMode.CUSTOM) {
+            VaultPasswordManager.getCredentialStatus(context, VaultPasswordManager.ENCRYPTED_FILES_UUID)
+        } else null
+        when (val action = VaultGatePolicy.resolve(mode, biometricState.isSupported, credential)) {
+            is VaultGateAction.Allow -> {
+                showUnlockDialog = false
+                isAuthenticated = true
+            }
+            is VaultGateAction.DeviceAuth -> {
+                showUnlockDialog = false
+                biometricState.authenticate()
+            }
+            is VaultGateAction.CustomAuth -> {
+                gateAuthType = action.authType
+                showUnlockDialog = true
+            }
+            is VaultGateAction.Deny -> {
+                eventHandler.navigateUp()
+            }
+        }
+        gateResolved = true
+    }
+
+    LaunchedEffect(Unit) { evaluateGate() }
+
+    val processLifecycle = ProcessLifecycleOwner.get()
+    DisposableEffect(processLifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && currentGateMode != GateMode.NONE) {
+                isAuthenticated = false
+                reauthOnResume = true
+            } else if (event == Lifecycle.Event.ON_START && reauthOnResume) {
+                reauthOnResume = false
+                scope.launch { evaluateGate() }
+            }
+        }
+        processLifecycle.lifecycle.addObserver(observer)
+        onDispose { processLifecycle.lifecycle.removeObserver(observer) }
+    }
+
+    if (showUnlockDialog && !isAuthenticated) {
+        VaultPasswordUnlockDialog(
+            authType = gateAuthType,
+            title = "解锁加密文件",
+            subtitle = "请输入加密文件专属验证密码",
+            onDismiss = {
+                showUnlockDialog = false
+                eventHandler.navigateUp()
+            },
+            onSubmit = { secret ->
+                scope.launch {
+                    when (val res = VaultPasswordManager.verifyPassword(
+                        context,
+                        VaultPasswordManager.ENCRYPTED_FILES_UUID,
+                        secret,
+                    )) {
+                        is VerifyResult.Success -> {
+                            showUnlockDialog = false
+                            unlockError = null
+                            isAuthenticated = true
+                        }
+                        is VerifyResult.Failed -> unlockError = "密码错误，剩余 ${res.attemptsLeft} 次尝试"
+                        is VerifyResult.LockedOut -> unlockError = "尝试过多，请 ${res.cooldownMs / 1000} 秒后重试"
+                    }
+                }
+            },
+            errorMessage = unlockError,
+        )
+        return
+    }
+    if (!isAuthenticated) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+            if (!gateResolved) CircularProgressIndicator()
+        }
+        return
+    }
+
+    val storageRoot = remember { Environment.getExternalStorageDirectory() }
+    var currentBrowseRelPath by remember { mutableStateOf("") }
+    BackHandler(enabled = selectedTab == 0 && currentBrowseRelPath.isNotEmpty()) {
+        currentBrowseRelPath = currentBrowseRelPath.substringBeforeLast('/', "")
+    }
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var isScanning by remember { mutableStateOf(false) }
@@ -491,14 +615,71 @@ fun ExternalEncryptScreen(
         }
     }
 
+    if (showSecurityDialog) {
+        BackHandler { showSecurityDialog = false }
+        PrivateFolderSecuritySetupContent(
+            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+            onBack = { showSecurityDialog = false },
+            onNoneSelected = {
+                scope.launch {
+                    VaultPasswordManager.setEncryptedFilesMode(context, GateMode.NONE)
+                    currentGateMode = GateMode.NONE
+                    showSecurityDialog = false
+                    Toast.makeText(context, "已关闭独立验证锁", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDeviceSecuritySelected = {
+                scope.launch {
+                    VaultPasswordManager.setEncryptedFilesMode(context, GateMode.DEVICE)
+                    currentGateMode = GateMode.DEVICE
+                    showSecurityDialog = false
+                    Toast.makeText(context, "已启用设备验证（指纹 / 面容 / 锁屏）", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onCustomSecretSet = { type, secret ->
+                scope.launch {
+                    VaultPasswordManager.setPassword(
+                        context,
+                        VaultPasswordManager.ENCRYPTED_FILES_UUID,
+                        secret,
+                        type,
+                    )
+                    VaultPasswordManager.setEncryptedFilesMode(context, GateMode.CUSTOM)
+                    currentGateMode = GateMode.CUSTOM
+                    gateAuthType = type
+                    showSecurityDialog = false
+                    val label = when (type) {
+                        VaultAuthType.PIN -> "PIN 码"
+                        VaultAuthType.PATTERN -> "手势图案"
+                        VaultAuthType.PASSWORD -> "独立密码"
+                    }
+                    Toast.makeText(context, "已启用$label 验证", Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+        return
+    }
+
     Scaffold(
         topBar = {
             GalleryPageTopBar(
                 title = "加密文件 (.sa / .ssa)",
                 count = encryptedFiles.size.takeIf { it > 0 }?.toString(),
+                onBack = {
+                    if (selectedTab == 0 && currentBrowseRelPath.isNotEmpty()) {
+                        currentBrowseRelPath = currentBrowseRelPath.substringBeforeLast('/', "")
+                    } else {
+                        eventHandler.navigateUp()
+                    }
+                },
                 hazeState = hazeState,
                 scrolled = rememberScrolledUnderTopBar(listState),
                 actions = {
+                    GalleryPageTopBarAction(
+                        icon = Icons.Outlined.Security,
+                        contentDescription = "独立验证设置",
+                        onClick = { showSecurityDialog = true },
+                    )
                     GalleryPageTopBarAction(
                         icon = Icons.Outlined.Refresh,
                         contentDescription = "刷新扫描",
@@ -576,22 +757,102 @@ fun ExternalEncryptScreen(
                         )
                     }
                 } else {
+                    val rootPrefix = storageRoot?.absolutePath?.trimEnd('/').orEmpty()
+                    val prefix = if (currentBrowseRelPath.isEmpty()) "" else "$currentBrowseRelPath/"
+                    val childFolders = linkedMapOf<String, Int>()
+                    val directFiles = mutableListOf<EncryptedFileEntry>()
+                    encryptedFiles.forEach { entry ->
+                        val abs = entry.file.absolutePath
+                        val rel = if (rootPrefix.isNotEmpty() && abs.startsWith("$rootPrefix/")) {
+                            abs.removePrefix("$rootPrefix/")
+                        } else entry.file.name
+                        if (prefix.isEmpty() || rel.startsWith(prefix)) {
+                            val rest = rel.removePrefix(prefix)
+                            val slash = rest.indexOf('/')
+                            if (slash > 0) {
+                                val folderName = rest.substring(0, slash)
+                                childFolders[folderName] = (childFolders[folderName] ?: 0) + 1
+                            } else {
+                                directFiles += entry
+                            }
+                        }
+                    }
+                    val scopeFiles = encryptedFiles.filter { entry ->
+                        if (prefix.isEmpty()) true
+                        else {
+                            val rel = if (rootPrefix.isNotEmpty() && entry.file.absolutePath.startsWith("$rootPrefix/")) {
+                                entry.file.absolutePath.removePrefix("$rootPrefix/")
+                            } else entry.file.name
+                            rel.startsWith(prefix)
+                        }
+                    }
+
                     LazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        item(key = "batch_decrypt") {
-                            OutlinedButton(
-                                onClick = { pendingBatchDecrypt = true },
-                                modifier = Modifier.fillMaxWidth(),
+                        item(key = "breadcrumb") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Icon(Icons.Outlined.LockOpen, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("全部解密还原 (${encryptedFiles.size} 个文件)")
+                                if (currentBrowseRelPath.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { currentBrowseRelPath = currentBrowseRelPath.substringBeforeLast('/', "") },
+                                        modifier = Modifier.size(30.dp),
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回上一级")
+                                    }
+                                }
+                                Text(
+                                    text = if (currentBrowseRelPath.isEmpty()) "根目录" else currentBrowseRelPath.replace("/", " / "),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
-                        items(encryptedFiles, key = { it.file.absolutePath }) { entry ->
+                        if (scopeFiles.isNotEmpty()) {
+                            item(key = "batch_decrypt") {
+                                OutlinedButton(
+                                    onClick = { pendingBatchDecrypt = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(Icons.Outlined.LockOpen, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        if (currentBrowseRelPath.isEmpty()) "全部解密还原 (${scopeFiles.size} 个文件)"
+                                        else "解密当前目录 (${scopeFiles.size} 个文件)"
+                                    )
+                                }
+                            }
+                        }
+                        items(childFolders.entries.sortedBy { it.key.lowercase(Locale.ROOT) }, key = { "dir_${it.key}" }) { (folderName, count) ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    currentBrowseRelPath = if (currentBrowseRelPath.isEmpty()) folderName else "$currentBrowseRelPath/$folderName"
+                                },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(folderName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("$count 个加密文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                        items(directFiles, key = { it.file.absolutePath }) { entry ->
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -613,7 +874,7 @@ fun ExternalEncryptScreen(
                                     Column(Modifier.weight(1f)) {
                                         Text(entry.file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            text = "${if (entry.isSecret) "SEC2/重要" else "GCM2/普通"} · ${formatBytes(entry.sizeBytes)} · ${entry.file.parentFile?.parentFile?.name ?: ""}",
+                                            text = "${if (entry.isSecret) "SEC2/重要" else "GCM2/普通"} · ${formatBytes(entry.sizeBytes)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -714,19 +975,31 @@ fun ExternalEncryptScreen(
     }
 
     if (pendingBatchDecrypt) {
+        val rootPrefix = storageRoot?.absolutePath?.trimEnd('/').orEmpty()
+        val prefix = if (currentBrowseRelPath.isEmpty()) "" else "$currentBrowseRelPath/"
+        val targets = encryptedFiles.filter { entry ->
+            if (prefix.isEmpty()) true
+            else {
+                val rel = if (rootPrefix.isNotEmpty() && entry.file.absolutePath.startsWith("$rootPrefix/")) {
+                    entry.file.absolutePath.removePrefix("$rootPrefix/")
+                } else entry.file.name
+                rel.startsWith(prefix)
+            }
+        }
         DecryptPasswordDialog(
-            title = "批量解密还原",
-            subtitle = "共 ${encryptedFiles.size} 个加密文件，将按原目录逐个还原",
+            title = if (currentBrowseRelPath.isEmpty()) "全部解密还原" else "解密当前目录",
+            subtitle = "共 ${targets.size} 个加密文件，将按原目录逐个还原",
             showDeleteEncrypted = true,
             initialPassword = sessionPassword,
             onDismiss = { pendingBatchDecrypt = false },
             onConfirm = { pwd, remember, deleteEnc ->
                 if (remember) sessionPassword = pwd
                 pendingBatchDecrypt = false
-                runDecryptEntries(encryptedFiles, pwd, deleteEnc)
+                runDecryptEntries(targets, pwd, deleteEnc)
             },
         )
     }
+
 
     previewBitmap?.let { (name, bmp) ->
         Dialog(

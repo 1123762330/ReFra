@@ -39,8 +39,12 @@ object VaultPasswordManager {
     /** Fixed Uuid used to store private folder authentication credentials. */
     val PRIVATE_FOLDER_UUID: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000001")
 
+    /** Fixed Uuid used to store external encrypted files (.sa/.ssa) authentication credentials. */
+    val ENCRYPTED_FILES_UUID: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000002")
+
     private val GATE_MODE_KEY = stringPreferencesKey("vault_gate_mode")
     private val PRIVATE_FOLDER_MODE_KEY = stringPreferencesKey("private_folder_gate_mode")
+    private val ENCRYPTED_FILES_MODE_KEY = stringPreferencesKey("encrypted_files_gate_mode")
     private val VAULT_LOCK_ALL_KEY = booleanPreferencesKey("vault_lock_all")
 
     suspend fun getGateMode(context: Context): GateMode = gateModeFlow(context).first()
@@ -60,6 +64,15 @@ object VaultPasswordManager {
 
     suspend fun setPrivateFolderMode(context: Context, mode: GateMode) {
         context.activeDataStore.edit { it[PRIVATE_FOLDER_MODE_KEY] = mode.name }
+    }
+
+    suspend fun getEncryptedFilesMode(context: Context): GateMode {
+        val raw = context.activeDataStore.data.first()[ENCRYPTED_FILES_MODE_KEY]
+        return raw?.let { runCatching { GateMode.valueOf(it) }.getOrNull() } ?: GateMode.NONE
+    }
+
+    suspend fun setEncryptedFilesMode(context: Context, mode: GateMode) {
+        context.activeDataStore.edit { it[ENCRYPTED_FILES_MODE_KEY] = mode.name }
     }
 
     /**

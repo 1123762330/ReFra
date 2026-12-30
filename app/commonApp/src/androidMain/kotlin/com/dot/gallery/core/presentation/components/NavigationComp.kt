@@ -5,6 +5,12 @@
 
 package com.dot.gallery.core.presentation.components
 
+import android.os.Build
+import android.os.Environment
+import android.widget.Toast
+import com.dot.gallery.core.sandbox.PrivateFolderManager
+import com.dot.gallery.feature.albums.ui.components.LocalSetPrivateFolder
+import java.io.File
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -598,6 +604,26 @@ fun NavigationComp(
                     editMode = libraryEditMode,
                     onEditModeChange = { libraryEditMode = it },
                 ) { albumsPadding, libraryHeader, libraryMenuItems, onLibraryContentDrawn, albumsMinCellWidth ->
+                CompositionLocalProvider(
+                    LocalSetPrivateFolder provides { album ->
+                        val dir = album.pathToThumbnail.takeIf { it.isNotBlank() }?.let { File(it).parentFile }
+                        if (dir == null || !dir.exists() || !dir.isDirectory) {
+                            Toast.makeText(context, "无法定位相册目录", Toast.LENGTH_SHORT).show()
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+                            Toast.makeText(context, "请先在系统设置开启「所有文件访问权限」", Toast.LENGTH_LONG).show()
+                        } else {
+                            scope.launch {
+                                val ok = PrivateFolderManager.addLocalFolder(context, dir)
+                                Toast.makeText(
+                                    context,
+                                    if (ok) "已将「${album.label}」设为私密文件夹（已写入 .nomedia）"
+                                    else "设置私密文件夹失败",
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                        }
+                    }
+                ) {
                 AlbumsScreen(
                     paddingValues = albumsPadding,
                     header = libraryHeader,
@@ -686,6 +712,7 @@ fun NavigationComp(
                     sharedTransitionScope = sharedTransitionScope,
                     animatedContentScope = this
                 )
+                }
                 }
             }
             composable(

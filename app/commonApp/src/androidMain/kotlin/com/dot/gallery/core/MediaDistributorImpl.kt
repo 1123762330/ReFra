@@ -948,6 +948,28 @@ class MediaDistributorImpl @Inject constructor(
         repository.getSetting(Settings.Album.IGNORED_MEDIA_IDS, emptySet())
             .stateIn(appScope, sharingMethod, emptySet())
 
+    private val directoryFiltersFlow: StateFlow<Pair<Set<String>, Set<String>>> = combine(
+        repository.getSetting(Settings.Album.INCLUDED_DIRECTORIES, emptySet()),
+        repository.getSetting(Settings.Album.EXCLUDED_DIRECTORIES, emptySet()),
+    ) { inc, exc -> inc to exc }
+        .stateIn(appScope, sharingMethod, emptySet<String>() to emptySet())
+
+    private fun matchesDirectoryFilters(
+        relativePath: String,
+        included: Set<String>,
+        excluded: Set<String>,
+    ): Boolean {
+        if (included.isEmpty() && excluded.isEmpty()) return true
+        val norm = relativePath.trim('/').lowercase()
+        fun matchesAny(prefixes: Set<String>) = prefixes.any { raw ->
+            val p = raw.trim('/').lowercase()
+            p.isNotEmpty() && (norm == p || norm.startsWith("$p/"))
+        }
+        if (excluded.isNotEmpty() && matchesAny(excluded)) return false
+        if (included.isNotEmpty() && !matchesAny(included)) return false
+        return true
+    }
+
     override val albumsFlow: StateFlow<AlbumState> = combine(
             _rawAlbumsFlow
                 .onEach { StartupTracer.begin("albums.dep.getAlbums(${it?.data?.size ?: 0})").also { s -> StartupTracer.end(s) } },
@@ -987,6 +1009,7 @@ class MediaDistributorImpl @Inject constructor(
                 .onEach { StartupTracer.begin("albums.dep.groupByDir=$it").also { s -> StartupTracer.end(s) } },
             customGroupPathsFlow
                 .onEach { StartupTracer.begin("albums.dep.customGroupPaths(${it.size})").also { s -> StartupTracer.end(s) } },
+            directoryFiltersFlow,
         ) { values ->
             @Suppress("UNCHECKED_CAST")
             val result = values[0] as Resource<List<Album>>?
@@ -1027,6 +1050,9 @@ class MediaDistributorImpl @Inject constructor(
             val isGroupByDirectoryEnabled = values[17] as Boolean
             @Suppress("UNCHECKED_CAST")
             val customGroupPaths = values[18] as Set<String>
+            @Suppress("UNCHECKED_CAST")
+            val directoryFilters = values[19] as Pair<Set<String>, Set<String>>
+            val (includedDirs, excludedDirs) = directoryFilters
             val newOrder = settings.albumMediaOrder
             val thumbnailMap = thumbnails.associateBy { it.albumId }
             val localAlbums = newOrder.sortAlbums(result.data ?: emptyList()).map { album ->
@@ -1034,6 +1060,7 @@ class MediaDistributorImpl @Inject constructor(
                 album.copy(uri = thumbnail.thumbnailUri)
             }
             val rawLocalAlbums = localAlbums.removeBlacklisted(blacklistedAlbums)
+                .filter { matchesDirectoryFilters(it.relativePath, includedDirs, excludedDirs) }
                 .mapPinned(pinnedAlbums)
                 .mapLocked(lockedAlbums)
             val subfolderMergedData = AlbumMergeResolver.mergeSubfolders(
@@ -1440,6 +1467,7 @@ class MediaDistributorImpl @Inject constructor(
             timelineDateHeaders,
             favoritesSortFlow,
             ignoredMediaIdsFlow,
+            directoryFiltersFlow,
         ) { values ->
             combineEmissionCount++
             val combineSpan = StartupTracer.begin("$tag.combine_body(#$combineEmissionCount)")
@@ -1469,6 +1497,9 @@ class MediaDistributorImpl @Inject constructor(
             @Suppress("UNCHECKED_CAST")
             val ignoredMediaIds = values[14] as Set<String>
             @Suppress("UNCHECKED_CAST")
+            val directoryFilters = values[15] as Pair<Set<String>, Set<String>>
+            val (includedDirs, excludedDirs) = directoryFilters
+            @Suppress("UNCHECKED_CAST")
             val cloudAlbumMembers = values[11] as Map<CloudAlbumMemberId, Set<CloudAlbumMemberId>>
             
             val (defaultDateFormat, extendedDateFormat, weeklyDateFormat) = dateFormats
@@ -1494,6 +1525,9 @@ class MediaDistributorImpl @Inject constructor(
                 removeAll { media -> blacklistedAlbums.any { it.shouldIgnore(media, albumId) } }
                 if (!isTrash && ignoredMediaIds.isNotEmpty()) {
                     removeAll { media -> !media.isCloud && media.id.toString() in ignoredMediaIds }
+                }
+                if (!isTrash && (includedDirs.isNotEmpty() || excludedDirs.isNotEmpty())) {
+                    removeAll { media -> !media.isCloud && !matchesDirectoryFilters(media.relativePath, includedDirs, excludedDirs) }
                 }
                 if (isMainTimeline) {
                     removeAll { media -> media.albumID in lockedAlbumIds }

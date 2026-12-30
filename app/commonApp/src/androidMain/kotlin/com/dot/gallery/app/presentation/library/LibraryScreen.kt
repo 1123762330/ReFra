@@ -17,8 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.media.MediaScannerConnection
+import android.os.Environment
+import android.widget.Toast
+import java.io.File
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -166,8 +171,32 @@ fun LibraryScreen(
         } else null
 
     val customizeLabel = stringResource(UiRes.string.customize_library)
-    val menuItems = remember(customizeLabel) {
+    val menuItems = remember(customizeLabel, context) {
         listOf(
+            OptionItem(
+                icon = Icons.Outlined.Refresh,
+                text = "扫描新照片",
+                onClick = {
+                    val root = Environment.getExternalStorageDirectory()
+                    val dirs = buildList {
+                        listOf("DCIM", "Pictures", "Download", "Movies").forEach { name ->
+                            val d = File(root, name)
+                            if (d.exists() && d.isDirectory) add(d.absolutePath)
+                        }
+                        root.listFiles()?.forEach { child ->
+                            if (child.isDirectory && !child.name.startsWith(".") && child.name != "Android") {
+                                add(child.absolutePath)
+                            }
+                        }
+                    }.distinct().toTypedArray()
+                    if (dirs.isEmpty()) {
+                        Toast.makeText(context, "未找到可扫描目录", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "正在扫描媒体目录 (${dirs.size} 个)…", Toast.LENGTH_SHORT).show()
+                        MediaScannerConnection.scanFile(context, dirs, null) { _, _ -> }
+                    }
+                },
+            ),
             OptionItem(
                 icon = Icons.Outlined.Edit,
                 text = customizeLabel,

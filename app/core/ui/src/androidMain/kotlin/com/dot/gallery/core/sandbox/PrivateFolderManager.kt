@@ -13,6 +13,8 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.core.net.toUri
 import androidx.datastore.preferences.core.edit
 import android.provider.DocumentsContract
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
@@ -35,6 +37,8 @@ object PrivateFolderManager {
 
     private val PRIVATE_FOLDER_URI_KEY =
         androidx.datastore.preferences.core.stringPreferencesKey("private_folder_uri")
+    private val EXTRA_PRIVATE_FOLDER_PATHS_KEY =
+        stringSetPreferencesKey("private_folder_paths")
 
     /**
      * Launch the system folder picker. Call this from a Composable or Activity
@@ -123,6 +127,53 @@ object PrivateFolderManager {
     fun getUri(context: Context): Flow<String> {
         return context.activeDataStore.data.map { prefs ->
             prefs[PRIVATE_FOLDER_URI_KEY] ?: ""
+        }
+    }
+
+    /** Additional local directory paths marked as private folders (via `.nomedia`). */
+    fun getExtraPaths(context: Context): Flow<Set<String>> {
+        return context.activeDataStore.data.map { prefs ->
+            prefs[EXTRA_PRIVATE_FOLDER_PATHS_KEY] ?: emptySet()
+        }
+    }
+
+    /** Marks a local directory as a private folder: creates `.nomedia`, rescans, and saves path. */
+    suspend fun addLocalFolder(context: Context, dir: File): Boolean {
+        if (!dir.exists() || !dir.isDirectory) return false
+        runCatching {
+            val noMedia = File(dir, ".nomedia")
+            if (!noMedia.exists()) noMedia.createNewFile()
+            val files = dir.listFiles()?.map { it.absolutePath }.orEmpty()
+            val targets = (listOf(dir.absolutePath) + files).toTypedArray()
+            MediaScannerConnection.scanFile(context, targets, null, null)
+        }.onFailure {
+            printWarning("PrivateFolderManager: failed to hide ${dir.absolutePath}: ${it.message}")
+            return false
+        }
+        context.activeDataStore.edit { prefs ->
+            val current = prefs[EXTRA_PRIVATE_FOLDER_PATHS_KEY] ?: emptySet()
+            prefs[EXTRA_PRIVATE_FOLDER_PATHS_KEY] = current + dir.absolutePath
+        }
+        return true
+    }
+
+    /** Removes a local private folder from the list; when [reveal] is true, removes `.nomedia` and rescans. */
+    suspend fun removeLocalFolder(context: Context, path: String, reveal: Boolean) {
+        if (reveal) {
+            runCatching {
+                val dir = File(path)
+                val noMedia = File(dir, ".nomedia")
+                if (noMedia.exists()) noMedia.delete()
+                val files = dir.listFiles()?.map { it.absolutePath }.orEmpty()
+                val targets = (listOf(dir.absolutePath) + files).toTypedArray()
+                MediaScannerConnection.scanFile(context, targets, null, null)
+            }.onFailure {
+                printWarning("PrivateFolderManager: failed to reveal $path: ${it.message}")
+            }
+        }
+        context.activeDataStore.edit { prefs ->
+            val current = prefs[EXTRA_PRIVATE_FOLDER_PATHS_KEY] ?: emptySet()
+            prefs[EXTRA_PRIVATE_FOLDER_PATHS_KEY] = current - path
         }
     }
 
