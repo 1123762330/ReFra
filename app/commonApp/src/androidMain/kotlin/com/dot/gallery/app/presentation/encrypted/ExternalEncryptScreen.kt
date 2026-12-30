@@ -66,8 +66,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -384,12 +384,12 @@ fun ExternalEncryptScreen(
     }
 
     val storageRoot = remember { Environment.getExternalStorageDirectory() }
+    var selectedTab by remember { mutableIntStateOf(0) }
     var currentBrowseRelPath by remember { mutableStateOf("") }
     BackHandler(enabled = selectedTab == 0 && currentBrowseRelPath.isNotEmpty()) {
         currentBrowseRelPath = currentBrowseRelPath.substringBeforeLast('/', "")
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) }
     var isScanning by remember { mutableStateOf(false) }
     var encryptedFiles by remember { mutableStateOf<List<EncryptedFileEntry>>(emptyList()) }
     var sessionPassword by remember { mutableStateOf("") }
