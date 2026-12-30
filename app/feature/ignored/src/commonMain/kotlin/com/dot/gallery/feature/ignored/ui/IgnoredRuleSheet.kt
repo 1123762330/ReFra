@@ -189,7 +189,7 @@ fun IgnoredRuleSheetContent(
             SheetButton(
                 text = "查看该规则下的照片",
                 onClick = onBrowseAlbums,
-                style = SheetButtonStyle.Primary,
+                style = SheetButtonStyle.Filled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = Spacing.Large)

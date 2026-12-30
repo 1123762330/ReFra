@@ -168,16 +168,16 @@ fun PrivateFolderScreen(
             VaultPasswordManager.getCredentialStatus(context, VaultPasswordManager.PRIVATE_FOLDER_UUID)
         } else null
         when (val action = VaultGatePolicy.resolve(mode, deviceAuth.isSupported, credential)) {
-            is VaultGateAction.Allow -> {
+            is VaultGateAction.Reveal -> {
                 showPasswordDialog = false
                 isAuthenticated = true
             }
-            is VaultGateAction.DeviceAuth -> {
+            is VaultGateAction.ChallengeDevice -> {
                 showPasswordDialog = false
                 deviceAuthPending = true
                 deviceAuth.authenticate()
             }
-            is VaultGateAction.CustomAuth -> {
+            is VaultGateAction.ChallengeCustom -> {
                 authType = action.authType
                 showPasswordDialog = true
             }
@@ -271,7 +271,7 @@ fun PrivateFolderScreen(
             privateFolderAlbumId = PrivateFolderViewModel.PRIVATE_FOLDER_ALBUM_ID,
             lifecycleOwner = processLifecycle,
             deviceAuth = deviceAuth,
-            resolveGateAction = { VaultGateAction.Allow },
+            resolveGateAction = { VaultGateAction.Reveal },
             verifyPassword = { VerifyResult.Success },
             onNavigateUp = { openSafFolder = false },
             onOpenSecuritySettings = { eventHandler.navigate(Screen.PrivateFolderSecurityScreen()) },

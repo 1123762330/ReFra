@@ -310,15 +310,15 @@ fun ExternalEncryptScreen(
             VaultPasswordManager.getCredentialStatus(context, VaultPasswordManager.ENCRYPTED_FILES_UUID)
         } else null
         when (val action = VaultGatePolicy.resolve(mode, biometricState.isSupported, credential)) {
-            is VaultGateAction.Allow -> {
+            is VaultGateAction.Reveal -> {
                 showUnlockDialog = false
                 isAuthenticated = true
             }
-            is VaultGateAction.DeviceAuth -> {
+            is VaultGateAction.ChallengeDevice -> {
                 showUnlockDialog = false
                 biometricState.authenticate()
             }
-            is VaultGateAction.CustomAuth -> {
+            is VaultGateAction.ChallengeCustom -> {
                 gateAuthType = action.authType
                 showUnlockDialog = true
             }
