@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +18,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -26,16 +29,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Slideshow
+import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -95,10 +107,16 @@ import com.dot.gallery.core.presentation.components.GalleryDetailAction
 import com.dot.gallery.core.presentation.components.GalleryDetailCover
 import com.dot.gallery.core.presentation.components.GalleryDetailHeader
 import com.dot.gallery.core.presentation.components.GalleryDetailTopBar
+import com.dot.gallery.core.presentation.components.GalleryPageTopBar
 import com.dot.gallery.core.presentation.components.GalleryPageTopBarAction
+import com.dot.gallery.core.presentation.components.LocalMediaImageRenderer
 import com.dot.gallery.core.presentation.components.galleryDetailTopBarHeight
 import com.dot.gallery.core.presentation.components.mediaDateRangeLabel
 import com.dot.gallery.core.presentation.components.rememberDetailHeaderCollapsed
+import com.dot.gallery.core.presentation.components.rememberScrolledUnderTopBar
+import com.dot.gallery.core.ui.settings.rememberPreference
+import com.dot.gallery.domain.settings.SettingsKeys
+import com.dot.gallery.domain.util.isVideo
 import com.dot.gallery.domain.model.TimelineFilter
 import com.dot.gallery.domain.model.AlbumViewPrefs
 import com.dot.gallery.domain.model.toggleAlbumView
@@ -193,6 +211,7 @@ fun AlbumTimelineScreen(
 ) {
     var canScroll by rememberSaveable { mutableStateOf(true) }
     var lastCellIndex by rememberGridSize()
+    var compactPhotoWall by rememberPreference(SettingsKeys.albumDetailCompactMode)
     val snackbarHostState = remember { SnackbarHostState() }
     val eventHandler = LocalEventHandler.current
     val distributor = LocalMediaDistributor.current
@@ -385,7 +404,59 @@ fun AlbumTimelineScreen(
                 top = topBarHeight,
                 bottom = selectionAwareBottomPadding(paddingValues.calculateBottomPadding() + 128.dp)
             )
-            if (isMosaicLayout) {
+            if (compactPhotoWall) {
+                val compactGridState = rememberLazyGridState()
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    state = compactGridState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(hazeState),
+                    contentPadding = PaddingValues(
+                        start = 2.dp,
+                        end = 2.dp,
+                        top = topBarHeight + 2.dp,
+                        bottom = selectionAwareBottomPadding(paddingValues.calculateBottomPadding() + 96.dp),
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (media.isEmpty()) {
+                        item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { emptyContent() }
+                    } else {
+                        items(items = media, key = { it.id }) { item ->
+                            Box(
+                                modifier = Modifier
+                                    .aspectRatio(1f)
+                                    .clickable {
+                                        eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(item.id, albumId))
+                                    },
+                            ) {
+                                LocalMediaImageRenderer.current.RenderImage(
+                                    modifier = Modifier.fillMaxSize(),
+                                    model = item.getUri(),
+                                    contentScale = ContentScale.Crop,
+                                    contentDescription = item.label,
+                                    signature = item,
+                                )
+                                if (item.isVideo) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PlayArrow,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.inverseOnSurface,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(6.dp)
+                                            .size(20.dp)
+                                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f), CircleShape)
+                                            .padding(2.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (isMosaicLayout) {
                 val mosaicGridState = mosaicPinchState.gridState
                 val mappedData by remember(mediaState, albumsGroupMethod, albumGroupByDate) {
                     derivedStateOf {
@@ -492,7 +563,34 @@ fun AlbumTimelineScreen(
                 }
             }
         }
-        GalleryDetailTopBar(
+        if (compactPhotoWall) {
+            GalleryPageTopBar(
+                title = resolvedAlbumName,
+                count = media.size.toString(),
+                hazeState = hazeState,
+                scrolled = true,
+                onBack = if (isSelectionActive) selector::clearSelection else null,
+                navigationIcon = if (isSelectionActive) Icons.Outlined.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                actions = {
+                    GalleryPageTopBarAction(
+                        icon = Icons.Outlined.ViewAgenda,
+                        contentDescription = "切换为日期分组模式",
+                        onClick = { compactPhotoWall = false },
+                    )
+                    if (media.isNotEmpty()) {
+                        GalleryPageTopBarAction(
+                            icon = Icons.Outlined.Slideshow,
+                            contentDescription = slideshowLabel,
+                            onClick = openSlideshow,
+                        )
+                    }
+                    MediaPageFilterAction(
+                        active = timelineControlsActive(albumFilter, effectiveSort),
+                        onClick = openFilters,
+                    )
+                },
+            )
+        } else GalleryDetailTopBar(
             title = resolvedAlbumName,
             count = media.size.toString(),
             collapsed = headerCollapsed,
@@ -516,18 +614,25 @@ fun AlbumTimelineScreen(
                     )
                 }
             },
-            actions = currentAlbum?.cloudIdentity?.let { identity ->
-                {
-                    CloudAlbumManageMenu(
-                        album = currentAlbum,
-                        identity = identity,
-                        readOnly = cloudSettingsByConfigId[identity.serverConfigId]?.readOnlyMode == true,
-                        selection = selectedMediaList,
-                        viewModel = cloudAlbumManageViewModel,
-                        snackbarHostState = snackbarHostState,
-                        onDeleted = { eventHandler.navigateUpAction() },
-                        onSelectionHandled = { selector.clearSelection() }
+            actions = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GalleryPageTopBarAction(
+                        icon = Icons.Outlined.GridView,
+                        contentDescription = "切换为2列紧密平铺",
+                        onClick = { compactPhotoWall = true },
                     )
+                    currentAlbum?.cloudIdentity?.let { identity ->
+                        CloudAlbumManageMenu(
+                            album = currentAlbum,
+                            identity = identity,
+                            readOnly = cloudSettingsByConfigId[identity.serverConfigId]?.readOnlyMode == true,
+                            selection = selectedMediaList,
+                            viewModel = cloudAlbumManageViewModel,
+                            snackbarHostState = snackbarHostState,
+                            onDeleted = { eventHandler.navigateUpAction() },
+                            onSelectionHandled = { selector.clearSelection() }
+                        )
+                    }
                 }
             },
         )

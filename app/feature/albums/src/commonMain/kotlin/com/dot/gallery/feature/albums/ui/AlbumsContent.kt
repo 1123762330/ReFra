@@ -11,7 +11,9 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +42,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -65,10 +70,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -86,6 +94,7 @@ import com.dot.gallery.core.presentation.components.FilterButton
 import com.dot.gallery.core.presentation.components.FilterKind
 import com.dot.gallery.core.presentation.components.FilterOption
 import com.dot.gallery.core.presentation.components.FloatingTopBarScrim
+import com.dot.gallery.core.presentation.components.LocalMediaImageRenderer
 import com.dot.gallery.core.presentation.components.TopBarScrimScrollFade
 import com.dot.gallery.core.presentation.components.topScrimVisibility
 import com.dot.gallery.core.presentation.components.GridPinchZoomLayout
@@ -100,6 +109,7 @@ import com.dot.gallery.core.presentation.util.mediaSharedElement
 import com.dot.gallery.core.ui.settings.rememberPreference
 import com.dot.gallery.core.ui.util.supportsLoadingShimmer
 import com.dot.gallery.domain.model.Album
+import com.dot.gallery.domain.model.AlbumGroup
 import com.dot.gallery.domain.model.AlbumGroupWithAlbums
 import com.dot.gallery.domain.model.AlbumSectionWithAlbums
 import com.dot.gallery.domain.model.AlbumViewType
@@ -248,6 +258,7 @@ fun AlbumsContent(
     // Derived from the already-collected timeline media; empty types are dropped.
     val mediaTypeLabels = MediaTypeAlbum.entries.associateWith { stringResource(it.labelRes) }
     val showMediaTypeAlbums by rememberPreference(SettingsKeys.showMediaTypeAlbums)
+    var compactMode by rememberPreference(SettingsKeys.libraryCompactMode)
     // Scans the whole timeline, so it stays off the main thread.
     val typeCards by produceState(
         TypeCards(emptyList(), 0),
@@ -469,24 +480,39 @@ fun AlbumsContent(
                         LazyVerticalGrid(
                             state = gridState,
                             modifier = Modifier.fillMaxSize(),
-                            columns = minCellWidth?.let { minWidth ->
+                            columns = if (compactMode) {
+                                GridCells.Fixed(2)
+                            } else minCellWidth?.let { minWidth ->
                                 ReadableGridCells(albumCellsList.size - albumCellsList.indexOf(gridCells), minWidth)
                             } ?: gridCells,
-                            contentPadding = PaddingValues(
-                                start = PageSidePadding,
-                                end = PageSidePadding,
-                                top = innerPaddingValues.calculateTopPadding(),
-                                bottom = bottomBarInset + 16.dp + 64.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            contentPadding = if (compactMode) {
+                                PaddingValues(
+                                    start = 2.dp,
+                                    end = 2.dp,
+                                    top = innerPaddingValues.calculateTopPadding(),
+                                    bottom = bottomBarInset + 16.dp + 64.dp,
+                                )
+                            } else {
+                                PaddingValues(
+                                    start = PageSidePadding,
+                                    end = PageSidePadding,
+                                    top = innerPaddingValues.calculateTopPadding(),
+                                    bottom = bottomBarInset + 16.dp + 64.dp,
+                                )
+                            },
+                            verticalArrangement = Arrangement.spacedBy(if (compactMode) 2.dp else 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (compactMode) 2.dp else 8.dp)
                         ) {
                             if (header != null) {
                                 item(
                                     span = { GridItemSpan(maxLineSpan) },
                                     key = KEY_LIBRARY_HEADER
                                 ) {
-                                    Box(Modifier.pinchItem(key = KEY_LIBRARY_HEADER)) { header() }
+                                    Box(
+                                        Modifier
+                                            .pinchItem(key = KEY_LIBRARY_HEADER)
+                                            .padding(horizontal = if (compactMode) 6.dp else 0.dp)
+                                    ) { header() }
                                 }
                             }
                             item(
@@ -494,7 +520,9 @@ fun AlbumsContent(
                                 key = KEY_ALBUMS_HEADING
                             ) {
                                 AlbumsHeading(
-                                    modifier = Modifier.pinchItem(key = KEY_ALBUMS_HEADING),
+                                    modifier = Modifier
+                                        .pinchItem(key = KEY_ALBUMS_HEADING)
+                                        .padding(horizontal = if (compactMode) 6.dp else 0.dp),
                                     albumCount = albumsState.value.albums.size,
                                     filterOptions = filterOptions,
                                     viewType = viewType,
@@ -502,6 +530,8 @@ fun AlbumsContent(
                                     onCreateCollection = onCreateCollection,
                                     customOrderActive = showDevice && arrangement.hasArrangement,
                                     onClearCustomOrder = { customOrder = emptyList() },
+                                    compactMode = compactMode,
+                                    onToggleCompactMode = { compactMode = !compactMode },
                                 )
                             }
                             if (visiblePinned.isNotEmpty()) item(
@@ -547,16 +577,31 @@ fun AlbumsContent(
                                 items = visibleGroups,
                                 key = { group -> "group_${group.group.id}" }
                             ) { group ->
-                                AlbumGroupComponent(
-                                    modifier = Modifier
-                                        .pinchItem(key = "group_${group.group.id}")
-                                        .animateItem(),
-                                    groupWithAlbums = group,
-                                    onGroupClick = onGroupClick,
-                                    onRenameGroup = onRenameGroup,
-                                    onDeleteGroup = onDeleteGroup,
-                                    onEditGroup = onEditGroup
-                                )
+                                if (compactMode) {
+                                    CompactGroupOverlayTile(
+                                        modifier = Modifier
+                                            .pinchItem(key = "group_${group.group.id}")
+                                            .animateItem(),
+                                        groupWithAlbums = group,
+                                        onClick = { onGroupClick(group) },
+                                        onLongClick = {
+                                            if (!AlbumGroup.isAutoDirectoryGroup(group.group.id)) {
+                                                onEditGroup(group)
+                                            }
+                                        },
+                                    )
+                                } else {
+                                    AlbumGroupComponent(
+                                        modifier = Modifier
+                                            .pinchItem(key = "group_${group.group.id}")
+                                            .animateItem(),
+                                        groupWithAlbums = group,
+                                        onGroupClick = onGroupClick,
+                                        onRenameGroup = onRenameGroup,
+                                        onDeleteGroup = onDeleteGroup,
+                                        onEditGroup = onEditGroup
+                                    )
+                                }
                             }
                             // Album Sections (when enabled)
                             visibleSections.forEach { sectionWithAlbums ->
@@ -613,34 +658,45 @@ fun AlbumsContent(
                                 items = visibleArranged,
                                 key = { item -> "album_${item.id}" }
                             ) { item ->
-                                AlbumComponent(
-                                    modifier = Modifier
-                                        .pinchItem(key = "album_${item.id}")
-                                        .animateItem(),
-                                    thumbnailModifier = Modifier
-                                        .mediaSharedElement(
-                                            album = item,
-                                            animatedVisibilityScope = animatedContentScope
-                                        ),
-                                    album = item,
-                                    onItemClick = onAlbumClick,
-                                    onTogglePinClick = onAlbumLongClick,
-                                    onMoveAlbumToTrash = onMoveAlbumToTrash,
-                                    onToggleIgnoreClick = onIgnoreAlbum,
-                                    onToggleLockClick = onLockAlbum,
-                                    onAddToGroup = onAddToGroup,
-                                    onAddToCollection = onAddToCollection,
-                                    onMoveToSection = onMoveToSection,
-                                    onToggleMergeSubfolders = onToggleMergeSubfolders,
-                                    onMergeParentSubfolders = onMergeParentSubfolders,
-                                    onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
-                                    onRearrange = onRearrange,
-                                    isMergedSubfolder = item.id in mergedSubfolderIds,
-                                    isSubGallery = item.id in subGalleryIds,
-                                    supportsTrash = supportsTrash,
-                                    thumbnailActions = thumbnailActions,
-                                    providerIcon = providerIcon,
-                                )
+                                if (compactMode) {
+                                    CompactAlbumOverlayTile(
+                                        modifier = Modifier
+                                            .pinchItem(key = "album_${item.id}")
+                                            .animateItem(),
+                                        album = item,
+                                        onClick = { onAlbumClick(item) },
+                                        onLongClick = { onAlbumLongClick(item) },
+                                    )
+                                } else {
+                                    AlbumComponent(
+                                        modifier = Modifier
+                                            .pinchItem(key = "album_${item.id}")
+                                            .animateItem(),
+                                        thumbnailModifier = Modifier
+                                            .mediaSharedElement(
+                                                album = item,
+                                                animatedVisibilityScope = animatedContentScope
+                                            ),
+                                        album = item,
+                                        onItemClick = onAlbumClick,
+                                        onTogglePinClick = onAlbumLongClick,
+                                        onMoveAlbumToTrash = onMoveAlbumToTrash,
+                                        onToggleIgnoreClick = onIgnoreAlbum,
+                                        onToggleLockClick = onLockAlbum,
+                                        onAddToGroup = onAddToGroup,
+                                        onAddToCollection = onAddToCollection,
+                                        onMoveToSection = onMoveToSection,
+                                        onToggleMergeSubfolders = onToggleMergeSubfolders,
+                                        onMergeParentSubfolders = onMergeParentSubfolders,
+                                        onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
+                                        onRearrange = onRearrange,
+                                        isMergedSubfolder = item.id in mergedSubfolderIds,
+                                        isSubGallery = item.id in subGalleryIds,
+                                        supportsTrash = supportsTrash,
+                                        thumbnailActions = thumbnailActions,
+                                        providerIcon = providerIcon,
+                                    )
+                                }
                             }
                             if (showOthersHeader) {
                                 item(
@@ -663,34 +719,45 @@ fun AlbumsContent(
                                 items = visibleOthers,
                                 key = { item -> "album_${item.id}" }
                             ) { item ->
-                                AlbumComponent(
-                                    modifier = Modifier
-                                        .pinchItem(key = "album_${item.id}")
-                                        .animateItem(),
-                                    thumbnailModifier = Modifier
-                                        .mediaSharedElement(
-                                            album = item,
-                                            animatedVisibilityScope = animatedContentScope
-                                        ),
-                                    album = item,
-                                    onItemClick = onAlbumClick,
-                                    onTogglePinClick = onAlbumLongClick,
-                                    onMoveAlbumToTrash = onMoveAlbumToTrash,
-                                    onToggleIgnoreClick = onIgnoreAlbum,
-                                    onToggleLockClick = onLockAlbum,
-                                    onAddToGroup = onAddToGroup,
-                                    onAddToCollection = onAddToCollection,
-                                    onMoveToSection = onMoveToSection,
-                                    onToggleMergeSubfolders = onToggleMergeSubfolders,
-                                    onMergeParentSubfolders = onMergeParentSubfolders,
-                                    onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
-                                    onRearrange = onRearrange,
-                                    isMergedSubfolder = item.id in mergedSubfolderIds,
-                                    isSubGallery = item.id in subGalleryIds,
-                                    supportsTrash = supportsTrash,
-                                    thumbnailActions = thumbnailActions,
-                                    providerIcon = providerIcon,
-                                )
+                                if (compactMode) {
+                                    CompactAlbumOverlayTile(
+                                        modifier = Modifier
+                                            .pinchItem(key = "album_${item.id}")
+                                            .animateItem(),
+                                        album = item,
+                                        onClick = { onAlbumClick(item) },
+                                        onLongClick = { onAlbumLongClick(item) },
+                                    )
+                                } else {
+                                    AlbumComponent(
+                                        modifier = Modifier
+                                            .pinchItem(key = "album_${item.id}")
+                                            .animateItem(),
+                                        thumbnailModifier = Modifier
+                                            .mediaSharedElement(
+                                                album = item,
+                                                animatedVisibilityScope = animatedContentScope
+                                            ),
+                                        album = item,
+                                        onItemClick = onAlbumClick,
+                                        onTogglePinClick = onAlbumLongClick,
+                                        onMoveAlbumToTrash = onMoveAlbumToTrash,
+                                        onToggleIgnoreClick = onIgnoreAlbum,
+                                        onToggleLockClick = onLockAlbum,
+                                        onAddToGroup = onAddToGroup,
+                                        onAddToCollection = onAddToCollection,
+                                        onMoveToSection = onMoveToSection,
+                                        onToggleMergeSubfolders = onToggleMergeSubfolders,
+                                        onMergeParentSubfolders = onMergeParentSubfolders,
+                                        onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
+                                        onRearrange = onRearrange,
+                                        isMergedSubfolder = item.id in mergedSubfolderIds,
+                                        isSubGallery = item.id in subGalleryIds,
+                                        supportsTrash = supportsTrash,
+                                        thumbnailActions = thumbnailActions,
+                                        providerIcon = providerIcon,
+                                    )
+                                }
                             }
                             items(
                                 items = visibleCollections,
@@ -1316,6 +1383,8 @@ private fun AlbumsHeading(
     onCreateCollection: () -> Unit,
     customOrderActive: Boolean = false,
     onClearCustomOrder: () -> Unit = {},
+    compactMode: Boolean = false,
+    onToggleCompactMode: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     FilterButton(
@@ -1346,6 +1415,19 @@ private fun AlbumsHeading(
         },
         actions = {
             FilledTonalIconButton(
+                onClick = onToggleCompactMode,
+                shape = RoundedCornerShape(14.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = if (compactMode) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (compactMode) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            ) {
+                Icon(
+                    imageVector = if (compactMode) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView,
+                    contentDescription = if (compactMode) "切换为卡片模式" else "切换为2列紧密平铺",
+                )
+            }
+            FilledTonalIconButton(
                 onClick = onCreateCollection,
                 shape = RoundedCornerShape(14.dp),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -1360,6 +1442,155 @@ private fun AlbumsHeading(
             }
         },
     )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CompactAlbumOverlayTile(
+    modifier: Modifier = Modifier,
+    album: Album,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        LocalMediaImageRenderer.current.RenderImage(
+            modifier = Modifier.fillMaxSize(),
+            model = album.uri.toString(),
+            contentScale = ContentScale.Crop,
+            contentDescription = album.label,
+            signature = album,
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                    )
+                )
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            Column {
+                Text(
+                    text = album.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${album.count} 项",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CompactGroupOverlayTile(
+    modifier: Modifier = Modifier,
+    groupWithAlbums: AlbumGroupWithAlbums,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val albums = groupWithAlbums.albums
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        if (albums.size >= 2) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    albums.getOrNull(0)?.let {
+                        LocalMediaImageRenderer.current.RenderImage(
+                            modifier = Modifier.weight(1f).fillMaxSize(),
+                            model = it.uri.toString(),
+                            contentScale = ContentScale.Crop,
+                            contentDescription = null,
+                            signature = it,
+                        )
+                    } ?: Box(Modifier.weight(1f).fillMaxSize())
+                    albums.getOrNull(1)?.let {
+                        LocalMediaImageRenderer.current.RenderImage(
+                            modifier = Modifier.weight(1f).fillMaxSize(),
+                            model = it.uri.toString(),
+                            contentScale = ContentScale.Crop,
+                            contentDescription = null,
+                            signature = it,
+                        )
+                    } ?: Box(Modifier.weight(1f).fillMaxSize())
+                }
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    albums.getOrNull(2)?.let {
+                        LocalMediaImageRenderer.current.RenderImage(
+                            modifier = Modifier.weight(1f).fillMaxSize(),
+                            model = it.uri.toString(),
+                            contentScale = ContentScale.Crop,
+                            contentDescription = null,
+                            signature = it,
+                        )
+                    } ?: Box(Modifier.weight(1f).fillMaxSize())
+                    albums.getOrNull(3)?.let {
+                        LocalMediaImageRenderer.current.RenderImage(
+                            modifier = Modifier.weight(1f).fillMaxSize(),
+                            model = it.uri.toString(),
+                            contentScale = ContentScale.Crop,
+                            contentDescription = null,
+                            signature = it,
+                        )
+                    } ?: Box(Modifier.weight(1f).fillMaxSize())
+                }
+            }
+        } else {
+            albums.firstOrNull()?.let {
+                LocalMediaImageRenderer.current.RenderImage(
+                    modifier = Modifier.fillMaxSize(),
+                    model = it.uri.toString(),
+                    contentScale = ContentScale.Crop,
+                    contentDescription = groupWithAlbums.group.label,
+                    signature = it,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                    )
+                )
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            Column {
+                Text(
+                    text = groupWithAlbums.group.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${albums.size} 个相册 · ${groupWithAlbums.totalCount} 项",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+            }
+        }
+    }
 }
 
 /**
